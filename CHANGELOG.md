@@ -107,14 +107,14 @@
 ## [1.0.4] 2022-06-28
 ### Improvements
 
-- Bump UI to `Soft UI Dashboard PRO v1.0.8`
+- Bump UI to `PinFa v1.0.8`
 - Improved `Docker`
 - Improved Codebase
 
 ## [1.0.3] 2021-12-14
 ### Improvements
 
-- Bump UI: Soft UI Dashboard PRO v1.0.5
+- Bump UI: PinFa v1.0.5
 
 ## [1.0.2] 2021-09-20
 ### Improvements 
@@ -141,5 +141,5 @@
 ## [1.0.0] 2021-06-25
 ### Initial release
 
-- UI: Soft UI Dashboard PRO v1.0.1
+- UI: PinFa v1.0.1
 - [Django Codebase](https://github.com/app-generator/boilerplate-code-django-dashboard): v1.0.4

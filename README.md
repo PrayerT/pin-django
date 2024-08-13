@@ -3,8 +3,8 @@
 **Django** starter styled with **[Soft Dashboard PRO](https://appseed.us/product/soft-ui-dashboard-pro/django/)**, a premium `Bootstrap 5` KIT from `Creative-Tim`.
 The product is designed to deliver the best possible user experience with highly customizable feature-rich pages. 
 
-- 👉 [Soft UI Dashboard PRO Django](https://appseed.us/product/soft-ui-dashboard-pro/django/) - `Product Page`
-- 👉 [Soft UI Dashboard PRO Django](https://django-soft-dash-pro.onrender.com/) - `LIVE Demo`
+- 👉 [PinFa Django](https://appseed.us/product/soft-ui-dashboard-pro/django/) - `Product Page`
+- 👉 [PinFa Django](https://django-soft-dash-pro.onrender.com/) - `LIVE Demo`
 
 <br />
 
