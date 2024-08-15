@@ -1,12 +1,14 @@
 from django.urls import path
 from . import views
+from . import table_views
 from users import views as user_views
 from django.contrib.auth import views as auth_views
 
 urlpatterns = [
     path('', views.default, name="index"),
     path('dashboard/', views.dashboard_view, name='dashboard'),
-    path('mold_management/', views.mold_management_view, name='mold_management'),
+    path('mold_management/', table_views.table_datatables, name='mold_management'),
+    path('mold_management/view_module/<str:module_code>/', views.view_module, name='view_module'),
     # Authentication -> Register
     path('register/basic-register/', views.basic_register, name="basic_register"),
     path('register/cover-register/', views.cover_register, name="cover_register"),

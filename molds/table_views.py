@@ -1,15 +1,14 @@
-import json
-import csv
-from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect
-from .table_forms import MoldSetForm
 from .models import MoldSet
-from .table_models import ModelChoices, PageItems, HideShowFilter, ModelFilter
+from .table_models import HideShowFilter, ModelFilter, PageItems, ModelChoices
+from .table_forms import MoldSetForm
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse
+from django.http import JsonResponse, HttpResponse
 from django.views import View
-from .table_utils import product_filter
+import csv
+import json
 
 # 创建或更新过滤条件
 def create_filter(request):
@@ -19,22 +18,20 @@ def create_filter(request):
         for i in range(len(keys)):
             key = keys[i]
             value = values[i]
-
             ModelFilter.objects.update_or_create(
                 parent=ModelChoices.MOLDSET,
                 key=key,
                 defaults={'value': value}
             )
-
         return redirect(reverse('table_datatables'))
 
 # 处理分页项数的函数
 def create_page_items(request):
     if request.method == 'POST':
         items = request.POST.get('items')
-        page_items, created = PageItems.objects.update_or_create(
+        PageItems.objects.update_or_create(
             parent=ModelChoices.MOLDSET,
-            defaults={'items_per_page':items}
+            defaults={'items_per_page': items}
         )
         return redirect(reverse('table_datatables'))
 
@@ -43,31 +40,27 @@ def create_hide_show_filter(request):
     if request.method == "POST":
         data_str = list(request.POST.keys())[0]
         data = json.loads(data_str)
-
         HideShowFilter.objects.update_or_create(
             parent=ModelChoices.MOLDSET,
             key=data.get('key'),
             defaults={'value': data.get('value')}
         )
-
-        response_data = {'message': 'Model updated successfully'}
-        return JsonResponse(response_data)
-
+        return JsonResponse({'message': 'Model updated successfully'})
     return JsonResponse({'error': 'Invalid request'}, status=400)
 
 # 删除过滤条件
 def delete_filter(request, id):
-    filter_instance = ModelFilter.objects.get(id=id, parent=ModelChoices.MOLDSET)
-    filter_instance.delete()
+    ModelFilter.objects.get(id=id, parent=ModelChoices.MOLDSET).delete()
     return redirect(reverse('table_datatables'))
 
+# 核心视图函数
 def table_datatables(request):
-    db_field_names = [field.name for field in MoldSet._meta.get_fields()]
+    db_field_names = [field.name for field in MoldSet._meta.get_fields() if field.name not in ['modules', 'operationrecord']]
 
     # hide show column
     field_names = []
     for field_name in db_field_names:
-        fields, created = HideShowFilter.objects.get_or_create(key=field_name, parent=ModelChoices.MOLDSET)
+        fields, _ = HideShowFilter.objects.get_or_create(key=field_name, parent=ModelChoices.MOLDSET)
         field_names.append(fields)
 
     # model filter
@@ -78,8 +71,6 @@ def table_datatables(request):
 
     order_by = request.GET.get('order_by', 'id')
     queryset = MoldSet.objects.filter(**filter_string).order_by(order_by)
-
-    queryset = product_filter(request, queryset, db_field_names)
     form = MoldSetForm()
 
     # pagination
@@ -90,7 +81,6 @@ def table_datatables(request):
 
     page = request.GET.get('page', 1)
     paginator = Paginator(queryset, items)
-
     try:
         mold_sets = paginator.page(page)
     except PageNotAnInteger:
@@ -98,14 +88,11 @@ def table_datatables(request):
     except EmptyPage:
         return redirect(reverse('table_datatables'))
 
-    # submit data
     if request.method == 'POST':
         form = MoldSetForm(request.POST)
         if form.is_valid():
             return post_request_handling(request, form)
     
-    read_only_fields = ('id', )
-
     context = {
         'segment'  : 'tables',
         'parent'   : 'apps',
@@ -115,60 +102,48 @@ def table_datatables(request):
         'db_field_names': db_field_names,
         'field_names': field_names,
         'filter_instance': filter_instance,
-        'read_only_fields': read_only_fields,
         'items': items
     }
     
-    return render(request, 'pages/apps/table_datatables.html', context)
+    return render(request, 'pages/apps/datatables.html', context)
 
-@login_required(login_url='/accounts/login-v1/')
+@login_required
 def post_request_handling(request, form):
     form.save()
     return redirect(request.META.get('HTTP_REFERER'))
 
-@login_required(login_url='/accounts/login-v1/')
+@login_required
 def delete(request, id):
-    mold_set = MoldSet.objects.get(id=id)
-    mold_set.delete()
+    MoldSet.objects.get(id=id).delete()
     return redirect(request.META.get('HTTP_REFERER'))
 
-@login_required(login_url='/accounts/login-v1/')
+@login_required
 def update(request, id):
     mold_set = MoldSet.objects.get(id=id)
     if request.method == 'POST':
         for attribute, value in request.POST.items():
             if attribute == 'csrfmiddlewaretoken':
                 continue
-
             if getattr(mold_set, attribute, value) is not None:
                 setattr(mold_set, attribute, value)
-        
         mold_set.save()
-
     return redirect(request.META.get('HTTP_REFERER'))
 
+# Export as CSV
 class ExportCSVView(View):
     def get(self, request):
-        # 获取所有字段名
         db_field_names = [field.name for field in MoldSet._meta.get_fields()]
-        
-        # 处理隐藏的字段
         fields = []
-        hide_show_filters = HideShowFilter.objects.filter(value=False, parent=ModelChoices.MOLDSET)
-        hidden_fields = [filter.key for filter in hide_show_filters]
-
-        # 只添加没有隐藏的字段
-        for field in db_field_names:
-            if field not in hidden_fields:
-                fields.append(field)
+        show_fields = HideShowFilter.objects.filter(value=False, parent=ModelChoices.MOLDSET)
+        for field in show_fields:
+            fields.append(field.key)
 
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = 'attachment; filename="mold_sets.csv"'
 
         writer = csv.writer(response)
-        writer.writerow(fields)  # 写入表头
+        writer.writerow(fields) 
 
-        # 处理过滤器
         filter_string = {}
         filter_instance = ModelFilter.objects.filter(parent=ModelChoices.MOLDSET)
         for filter_data in filter_instance:
@@ -176,8 +151,6 @@ class ExportCSVView(View):
 
         order_by = request.GET.get('order_by', 'id')
         queryset = MoldSet.objects.filter(**filter_string).order_by(order_by)
-
-        queryset = product_filter(request, queryset, db_field_names)
 
         for mold_set in queryset:
             row_data = [getattr(mold_set, field) for field in fields]

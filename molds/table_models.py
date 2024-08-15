@@ -4,7 +4,7 @@ from django.utils.translation import gettext_lazy as _
 # Create your models here.
 
 class ModelChoices(models.TextChoices):
-	SALES = 'SALES', _('Sales')
+	MOLDSET = 'MOLDSET', _('MoldSet')
 	
 class PageItems(models.Model):
 	parent = models.CharField(max_length=255, choices=ModelChoices.choices)

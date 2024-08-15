@@ -1,0 +1,49 @@
+{% extends 'layouts/base.html' %}
+{% load static %}
+
+{% block content %}
+<h5>模块详情</h5>
+<small>模具套装代码: {{ moldset.code }}</small>
+<small>模具套装名称: {{ moldset.name }}</small>
+<!-- 其他模具套装详情 -->
+
+<h5>对应的模具模块</h5>
+<div class="table-responsive">
+    <table class="table table-flush" id="datatable-basic">
+        <thead class="thead-light">
+            <tr>
+                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">位置代号</th>
+                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">唯一编号</th>
+                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">出库时间</th>
+                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">入库时间</th>
+                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">出借人</th>
+                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">模块状态</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for module in mold_modules %}
+            <tr>
+                <td class="text-sm font-weight-normal">{{ module.location_code }}</td>
+                <td class="text-sm font-weight-normal">{{ module.unique_code }}</td>
+                <td class="text-sm font-weight-normal">{{ module.outbound_time }}</td>
+                <td class="text-sm font-weight-normal">{{ module.inbound_time }}</td>
+                <td class="text-sm font-weight-normal">{{ module.lender }}</td>
+                <td class="text-sm font-weight-normal">{{ module.get_module_status_display }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<!-- 引入 jQuery 和 DataTables JS -->
+<script src="{% static 'path/to/jquery.min.js' %}"></script>
+<script src="{% static 'path/to/datatables.min.js' %}"></script>
+<script>
+    const dataTableBasic = new simpleDatatables.DataTable("#datatable-basic", {
+      searchable: false,
+      fixedHeight: true
+    });
+</script>
+{% endblock extra_js %}

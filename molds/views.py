@@ -1,4 +1,4 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.views import LoginView, PasswordResetView, PasswordChangeView, PasswordResetConfirmView
 from .forms import RegistrationForm, LoginForm, UserPasswordResetForm, UserSetPasswordForm, UserPasswordChangeForm
 from django.contrib.auth import logout
@@ -9,7 +9,7 @@ def default(request):
         'parent': 'login',
         'segment': 'default'
     }
-    return render(request, 'molds/login.html', context)
+    return render(request, 'pages/dashboards/default.html', context)
 
 def dashboard_view(request):
     # 获取MoldSet中status为enough和not_enough的比例
@@ -29,19 +29,11 @@ def dashboard_view(request):
     
     return render(request, 'pages/dashboards/default.html', context)
 
-def mold_management_view(request):
-    # 获取MoldSet中status为enough和not_enough的比例
-    moldset_status_data = MoldSet.objects.values('status').annotate(count=models.Count('status'))
-    
-    # 获取MoldSet中status为not_enough的name和code
-    not_enough_molds = MoldSet.objects.filter(status='not_enough').values('name', 'code')
-    
-    context = {
-        'moldset_status_data': moldset_status_data,
-        'not_enough_molds': not_enough_molds,
-    }
-    
-    return render(request, 'pages/apps/datatables.html', context)
+
+def view_module(request, module_code):
+    moldset = get_object_or_404(MoldSet, code=module_code)
+    mold_modules = MoldModule.objects.filter(mold_set=moldset)
+    return render(request, 'molds/view_module.html', {'moldset': moldset, 'mold_modules': mold_modules})
 
 # Authentication -> Register
 def basic_register(request):
