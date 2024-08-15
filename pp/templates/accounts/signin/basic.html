@@ -1,0 +1,70 @@
+{% extends 'layouts/base-fullscreen.html' %}
+{% load static %}
+
+{% block content %}
+
+  <main class="main-content mt-0">
+    <div class="page-header align-items-start min-vh-50 pt-5 pb-11 m-3 border-radius-lg" style="background-image: url('{% static 'assets/img/curved-images/curved9.jpg' %}');">
+      <span class="mask bg-gradient-dark opacity-6"></span>
+      <div class="container">
+        <div class="row justify-content-center">
+          <div class="col-lg-5 text-center mx-auto">
+            <h1 class="text-white mb-2 mt-5">欢迎回来！</h1>
+            <p class="text-lead text-white">使用用户名和密码登录您的账户。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="container">
+      <div class="row mt-lg-n10 mt-md-n11 mt-n10 justify-content-center">
+        <div class="col-xl-4 col-lg-5 col-md-7 mx-auto">
+          <div class="card z-index-0">
+            <div class="card-header text-center pt-4">
+              <h5>登录</h5>
+            </div>
+            <div class="card-body">
+              <form method="post" role="form" class="text-start">
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                  {% for error in form.non_field_errors %}
+                    <div class="text-danger mb-3">{{ error }}</div>
+                  {% endfor %}
+                {% endif %}
+
+                {% for field in form %}
+                <div class="mb-3">
+                  {{ field }}
+                </div>
+                {% endfor %}
+
+                <div class="d-flex justify-content-between align-items-center">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="rememberMe">
+                    <label class="form-check-label" for="rememberMe">记住我</label>
+                  </div>
+                  {% comment %} <p class="text-sm mt-3">
+                    <a href="{% url 'basic_reset' %}" class="text-primary text-gradient font-weight-bold">忘记密码？</a>
+                  </p> {% endcomment %}
+                </div>
+                <div class="text-center">
+                  <button type="submit" class="btn bg-gradient-info w-100 my-4 mb-2">登录</button>
+                </div>
+                <div class="mb-2 position-relative text-center">
+                  <p class="text-sm font-weight-bold mb-2 text-secondary text-border d-inline z-index-2 bg-white px-3">
+                    或者
+                  </p>
+                </div>
+                <div class="text-center">
+                  <a href="{% url 'basic_register' %}" class="btn bg-gradient-dark w-100 mt-2 mb-4">注册</a>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+{% endblock content %}
+
+{% block fixed_plugin %}{% endblock fixed_plugin %}

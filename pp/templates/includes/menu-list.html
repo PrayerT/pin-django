@@ -1,0 +1,88 @@
+{% load i18n static admin_soft %}
+
+<ul class="navbar-nav">
+  <!-- 管理员菜单 -->
+  {% if request.user.is_superuser %}
+    <li class="nav-item">
+      <a class="nav-link {% if 'overview' in parent %}active{% endif %}" href="{% url 'admin:index' %}">
+        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
+          <i class="ni ni-tv-2 text-dark text-sm opacity-10"></i>
+        </div>
+        <span class="nav-link-text ms-1">总览</span>
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a class="nav-link {% if 'mold_management' in parent %}active{% endif %}" href="{% url 'mold_management' %}">
+        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
+          <i class="ni ni-building text-dark text-sm opacity-10"></i>
+        </div>
+        <span class="nav-link-text ms-1">模具管理</span>
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a class="nav-link {% if 'operation_management' in parent %}active{% endif %}" href="{% url 'operation_management' %}">
+        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
+          <i class="ni ni-settings text-dark text-sm opacity-10"></i>
+        </div>
+        <span class="nav-link-text ms-1">操作管理</span>
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a class="nav-link {% if 'all_accounts' in parent %}active{% endif %}" href="{% url 'all_accounts' %}">
+        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
+          <i class="ni ni-single-02 text-dark text-sm opacity-10"></i>
+        </div>
+        <span class="nav-link-text ms-1">所有账号管理</span>
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a class="nav-link {% if 'profile' in parent %}active{% endif %}" href="{% url 'profile' %}">
+        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
+          <i class="ni ni-single-02 text-dark text-sm opacity-10"></i>
+        </div>
+        <span class="nav-link-text ms-1">账号管理</span>
+      </a>
+    </li>
+  {% else %}
+  <!-- 普通用户菜单 -->
+    <li class="nav-item">
+      <a class="nav-link {% if 'overview' in parent %}active{% endif %}" href="{% url 'dashboard' %}">
+        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
+          <i class="ni ni-tv-2 text-dark text-sm opacity-10"></i>
+        </div>
+        <span class="nav-link-text ms-1">总览</span>
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a class="nav-link {% if 'mold_management' in parent %}active{% endif %}" href="{% url 'mold_management' %}">
+        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
+          <i class="ni ni-building text-dark text-sm opacity-10"></i>
+        </div>
+        <span class="nav-link-text ms-1">模具管理</span>
+      </a>
+    </li>
+
+    {% comment %} <li class="nav-item">
+      <a class="nav-link {% if 'operation_management' in parent %}active{% endif %}" href="{% url 'operation_management' %}">
+        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
+          <i class="ni ni-settings text-dark text-sm opacity-10"></i>
+        </div>
+        <span class="nav-link-text ms-1">操作管理</span>
+      </a>
+    </li>
+
+    <li class="nav-item">
+      <a class="nav-link {% if 'profile' in parent %}active{% endif %}" href="{% url 'profile' %}">
+        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
+          <i class="ni ni-single-02 text-dark text-sm opacity-10"></i>
+        </div>
+        <span class="nav-link-text ms-1">账号管理</span>
+      </a>
+    </li> {% endcomment %}
+  {% endif %}
+</ul>

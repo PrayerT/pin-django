@@ -1,0 +1,45 @@
+from django.urls import path
+from . import views
+from users import views as user_views
+from django.contrib.auth import views as auth_views
+
+urlpatterns = [
+    path('', views.default, name="index"),
+    path('dashboard/', views.dashboard_view, name='dashboard'),
+    path('mold_management/', views.mold_management_view, name='mold_management'),
+    # Authentication -> Register
+    path('register/basic-register/', views.basic_register, name="basic_register"),
+    path('register/cover-register/', views.cover_register, name="cover_register"),
+    path('register/illustration-register/', views.illustration_register, name="illustration_register"),
+    # Authentication -> Login
+    path('login/basic-login/', views.BasicLoginView.as_view(), name="basic_login"),
+    path('login/cover-login/', views.CoverLoginView.as_view(), name="cover_login"),
+    path('login/illustration-login/', views.IllustrationLoginView.as_view(), name="illustration_login"),
+    # Authentication -> Reset
+    path('reset/basic-reset/', views.BasicResetView.as_view(), name="basic_reset"),
+    path('reset/cover-reset/', views.CoverResetView.as_view(), name="cover_reset"),
+    path('reset/illustration-reset/', views.IllustrationResetView.as_view(), name="illustration_reset"),
+
+    path('password-change/', views.UserPasswordChangeView.as_view(), name='password_change'),
+    path('password-change-done/', auth_views.PasswordChangeDoneView.as_view(
+        template_name='accounts/done/change-done.html'
+    ), name="password_change_done"),
+    path('password-reset-done/', auth_views.PasswordResetDoneView.as_view(
+        template_name='accounts/done/basic.html'
+    ), name='password_reset_done'),
+    path('password-reset-confirm/<uidb64>/<token>/',
+        views.UserPasswordResetConfirmView.as_view(), name='password_reset_confirm'),
+    path('password-reset-complete/', auth_views.PasswordResetCompleteView.as_view(
+        template_name='accounts/complete/basic.html'
+    ), name='password_reset_complete'),
+
+    # Authentication -> Lock
+    path('lock/basic-lock/', views.basic_lock, name="basic_lock"),
+    path('lock/cover-lock/', views.cover_lock, name="cover_lock"),
+    path('lock/illustration-lock/', views.illustration_lock, name='illustration_lock'),
+    # Authentication -> Verification
+    path('verification/basic-verification/', views.basic_verification, name="basic_verification"),
+    path('verification/cover-verification/', views.cover_verification, name="cover_verification"),
+    path('verification/illustration-verification/', views.illustration_verification, name="illustration_verification"),
+    path('logout/', views.logout_view, name="logout"),
+]

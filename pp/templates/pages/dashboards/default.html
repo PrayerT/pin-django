@@ -1,0 +1,89 @@
+{% extends 'layouts/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- 模具饼图 -->
+    <div class="card mb-3">
+        <div class="card-body p-3">
+            <h5 class="card-title">MoldSet 状态分布</h5>
+            <div class="chart">
+                <canvas id="moldset-pie-chart" class="chart-canvas" height="300px"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模具table -->
+    <div class="card card-frame">
+        <div class="card-body">
+            <h5 class="card-title">MoldSet 不足的模具</h5>
+            <div class="table-responsive">
+                <table class="table align-items-center mb-0">
+                    <thead>
+                        <tr>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Name</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Code</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for mold in not_enough_molds %}
+                        <tr>
+                            <td>{{ mold.name }}</td>
+                            <td>{{ mold.code }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MoldModule 饼图 -->
+    <div class="card mb-3">
+        <div class="card-body p-3">
+            <h5 class="card-title">MoldModule 状态分布</h5>
+            <div class="chart">
+                <canvas id="moldmodule-pie-chart" class="chart-canvas" height="300px"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<script>
+    // 模具饼图数据
+    var moldsetStatusData = {{ moldset_status_data|safe }};
+    var moldsetLabels = moldsetStatusData.map(item => item.status);
+    var moldsetValues = moldsetStatusData.map(item => item.count);
+
+    var ctx = document.getElementById('moldset-pie-chart').getContext('2d');
+    new Chart(ctx, {
+        type: 'pie',
+        data: {
+            labels: moldsetLabels,
+            datasets: [{
+                data: moldsetValues,
+                backgroundColor: ['#4CAF50', '#FF5722']
+            }]
+        }
+    });
+
+    // MoldModule 饼图数据
+    var moldmoduleStatusData = {{ moldmodule_status_data|safe }};
+    var moldmoduleLabels = moldmoduleStatusData.map(item => item.module_status);
+    var moldmoduleValues = moldmoduleStatusData.map(item => item.count);
+
+    var ctx = document.getElementById('moldmodule-pie-chart').getContext('2d');
+    new Chart(ctx, {
+        type: 'pie',
+        data: {
+            labels: moldmoduleLabels,
+            datasets: [{
+                data: moldmoduleValues,
+                backgroundColor: ['#2196F3', '#FFC107', '#FF9800', '#F44336']
+            }]
+        }
+    });
+</script>
+{% endblock extra_js %}
