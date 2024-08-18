@@ -10,4 +10,8 @@ urlpatterns = [
     path('delete/<int:id>/', table_views.delete, name="delete"),
     path('update/<int:id>/', table_views.update, name="update"),
     path('export-csv/', table_views.ExportCSVView.as_view(), name='export_csv'),
+    path('create-module/<int:mold_set_id>/', table_views.create_module, name='create_module'),
+    path('edit-module/<int:module_id>/', table_views.edit_module, name='edit_module'),
+    path('delete-module/<int:module_id>/', table_views.delete_module, name='delete_module'),
+    path('update-all-status/', table_views.update_all_status, name='update_all_status'),
 ]

@@ -29,11 +29,91 @@ def dashboard_view(request):
     
     return render(request, 'pages/dashboards/default.html', context)
 
+def create_moldset(request):
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        code = request.POST.get('code')
+        warning_threshold = int(request.POST.get('warning_threshold'))
+        person_in_charge = request.POST.get('person_in_charge')
+        location = request.POST.get('location')
+
+        partitions = {
+            'A': int(request.POST.get('partition_a', 0)),
+            'B': int(request.POST.get('partition_b', 0)),
+            'C': int(request.POST.get('partition_c', 0)),
+            'D': int(request.POST.get('partition_d', 0)),
+            'E': int(request.POST.get('partition_e', 0)),
+        }
+
+        moldset = MoldSet.objects.create(
+            name=name,
+            code=code,
+            warning_threshold=warning_threshold,
+            person_in_charge=person_in_charge,
+            location=location,
+            partitions=partitions,
+        )
+        
+        # 根据 partitions 生成 MoldModule
+        for location_code, quantity in partitions.items():
+            for i in range(1, quantity + 1):
+                unique_code = f"{moldset.code}-{location_code}{chr(64+i)}"
+                MoldModule.objects.create(
+                    mold_set=moldset,
+                    location_code=location_code,
+                    unique_code=unique_code,
+                    module_status='available'
+                )
+
+        return redirect('mold_management')
 
 def view_module(request, module_code):
-    moldset = get_object_or_404(MoldSet, code=module_code)
-    mold_modules = MoldModule.objects.filter(mold_set=moldset)
-    return render(request, 'molds/view_module.html', {'moldset': moldset, 'mold_modules': mold_modules})
+    mold_set = get_object_or_404(MoldSet, code=module_code)
+    modules = MoldModule.objects.filter(mold_set=mold_set)
+    
+    # 分区代号和名称的映射
+    partition_labels = {
+        'A': '上冲',
+        'B': '中模',
+        'C': '下冲',
+        'D': '芯棒',
+        'E': '整形'
+    }
+
+    module_list = []
+    for module in modules:
+        if len(module.location_code) >= 2:
+            location_prefix = module.location_code[0]  # 获取位置代号的前缀，如 'A', 'B', 等
+            position_number = ord(module.location_code[1]) - 64  # 将 'A' 转换为 1, 'B' 转换为 2, 等
+            location_label = f"{partition_labels.get(location_prefix, '')}{position_number}"
+        else:
+            location_label = "未知位置"  # 或者使用其他默认值
+
+        module_list.append({
+            'id': module.id,
+            'location_label': location_label,
+            'unique_code': module.unique_code,
+            'outbound_time': module.outbound_time,
+            'inbound_time': module.inbound_time,
+            'lender': module.lender,
+            'module_status': module.module_status
+        })
+
+    location_options = []
+    for key, value in mold_set.partitions.items():
+        for i in range(1, value + 1):
+            # 生成完整的 location_code 和标签
+            location_code = f"{key}{chr(64+i)}"
+            label = f"{partition_labels[key]}{i}"
+            location_options.append((location_code, label))
+
+    context = {
+        'mold_set': mold_set,
+        'modules': module_list,
+        'location_options': location_options
+    }
+
+    return render(request, 'molds/view_module.html', context)
 
 # Authentication -> Register
 def basic_register(request):

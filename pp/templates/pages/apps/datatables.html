@@ -112,31 +112,78 @@
             </form>
         </div>
         <div class="card">
-            <div class="card-header">
-                <h5>模具套装管理</h5>
-                <small>管理和展示模具套装</small>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5>模具套装管理</h5>
+                    <small>管理和展示模具套装</small>
+                </div>
+                <div>
+                    <form id="update-all-status-form" method="post" action="{% url 'update_all_status' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-success ms-auto">更新所有状态</button>
+                    </form>
+                </div>
             </div>
+            
+
+            {% comment %} <div>
+                <h5>调试信息: mold_set_data</h5>
+                <pre>{{ moldset.available_sets }}</pre>
+            </div> {% endcomment %}
+
             <div class="card-body">
                 <div class="dt-responsive table-responsive">
                     <table class="table">
                         <thead>
-                        <tr>
-                            {% for field in db_field_names %}
-                                <th id="th_{{ field }}" scope="col">{{ field }}</th>
-                            {% endfor %}
-                            {% if request.user.is_authenticated %}
-                                <th scope="col">
-                                    操作
-                                </th>
-                            {% endif %}
-                        </tr>
+                            <tr>
+                                <th scope="col">序号</th>
+                                <th scope="col">名称</th>
+                                <th scope="col">编号</th>
+                                <th scope="col">位置</th>
+                                <th scope="col">分区</th>
+                                <th scope="col">可用套数</th>
+                                <th scope="col">预警下限</th>
+                                <th scope="col">状态</th>
+                                <th scope="col">负责人</th>
+                                {% if request.user.is_authenticated %}
+                                    <th scope="col">操作</th>
+                                {% endif %}
+                            </tr>
                         </thead>
                         <tbody>
                             {% for moldset in mold_sets %}
                             <tr class="align-middle">
-                                {% for field_name in db_field_names %}
-                                <td class="td_{{ field_name }}">{{ moldset|getattribute:field_name }}</td>
-                                {% endfor %}
+                                <td>{{ forloop.counter }}</td>
+                                <td>{{ moldset.name }}</td>
+                                <td>{{ moldset.code }}</td>
+                                <td>{{ moldset.location }}</td>
+                                <td>
+                                    {% for partition, quantity in moldset.partitions.items %}
+                                        {% if quantity > 0 %}
+                                            {% if partition|slice:":1" == "A" %}
+                                                <div>上冲：共{{ quantity }}个</div>
+                                            {% elif partition|slice:":1" == "B" %}
+                                                <div>中模：共{{ quantity }}个</div>
+                                            {% elif partition|slice:":1" == "C" %}
+                                                <div>下冲：共{{ quantity }}个</div>
+                                            {% elif partition|slice:":1" == "D" %}
+                                                <div>芯棒：共{{ quantity }}个</div>
+                                            {% elif partition|slice:":1" == "E" %}
+                                                <div>整形：共{{ quantity }}个</div>
+                                            {% endif %}
+                                        {% endif %}
+                                    {% endfor %}
+                                </td>
+                                <td>{{ moldset.available_sets }}</td>
+                                <td>{{ moldset.warning_threshold }}</td>
+                                <td>
+                                    {% if moldset.status == 'enough' %}
+                                        <span class="badge bg-gradient-success">充足</span>
+                                    {% elif moldset.status == 'not_enough' %}
+                                        <span class="badge bg-gradient-danger">不足</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ moldset.person_in_charge }}</td>
                                 <td>
                                     <a class="btn btn-info btn-sm px-3" href="view_module/{{ moldset.code }}">查看模块</a>
                                     <a data-bs-toggle="modal" data-bs-target="#editMoldSet-{{moldset.id}}" class="btn btn-primary btn-sm px-3" href="#"><i class="fas fa-edit"></i></a>
@@ -161,18 +208,47 @@
                                             </div>
                                         </div>
                                         <div class="modal-body">
-                                            <form action="{% url "update" moldset.id %}" method="post">
+                                            <form action="{% url 'update' moldset.id %}" method="post">
                                                 {% csrf_token %}
                                                 
                                                 <div class="row">
-                                                    {% for field_name in db_field_names %}
+                                                    <!-- 编辑模具套装名称 -->
                                                     <div class="col-md-6">
                                                         <div class="form-group">
-                                                            <label for="{{ field_name }}" class="form-label">{{ field_name|title }}</label>
-                                                            <input type="text" value="{{ moldset|getattribute:field_name }}" name="{{ field_name }}" id="{{ field_name }}" class="form-control">
+                                                            <label for="name" class="form-label">模具套装名称</label>
+                                                            <input type="text" value="{{ moldset.name }}" name="name" id="name" class="form-control" required>
                                                         </div>
                                                     </div>
-                                                    {% endfor %}
+                                                    
+                                                    <!-- 编辑位置 -->
+                                                    <div class="col-md-6">
+                                                        <div class="form-group">
+                                                            <label for="location" class="form-label">位置</label>
+                                                            <input type="text" value="{{ moldset.location }}" name="location" id="location" class="form-control" required>
+                                                        </div>
+                                                    </div>
+                                                    
+                                                    <!-- 编辑预警下限 -->
+                                                    <div class="col-md-6">
+                                                        <div class="form-group">
+                                                            <label for="warning_threshold" class="form-label">预警下限</label>
+                                                            <input type="number" value="{{ moldset.warning_threshold }}" name="warning_threshold" id="warning_threshold" class="form-control" required>
+                                                        </div>
+                                                    </div>
+                                                    
+                                                    <!-- 编辑负责人 -->
+                                                    <div class="col-md-6">
+                                                        <div class="form-group">
+                                                            <label for="person_in_charge" class="form-label">负责人</label>
+                                                            <select class="form-control" name="person_in_charge" id="person_in_charge" required>
+                                                                {% for choice in moldset.PERSON_IN_CHARGE_CHOICES %}
+                                                                    <option value="{{ choice.0 }}" {% if moldset.person_in_charge == choice.0 %}selected{% endif %}>
+                                                                        {{ choice.1 }}
+                                                                    </option>
+                                                                {% endfor %}
+                                                            </select>
+                                                        </div>
+                                                    </div>
                                                 </div>
                                                 <div>
                                                     <button type="submit" class="btn btn-primary">保存</button>
@@ -286,37 +362,101 @@
     <!-- Add Mold Set Modal -->
     <div class="modal fade" id="addMoldSet" tabindex="-1" aria-labelledby="addMoldSetLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-xl">
-        <div class="modal-content">
-            <div class="modal-header">
-                <div class="d-flex justify-content-between">
-                    <div>
-                        <h1 class="modal-title fs-5" id="addMoldSetLabel">添加模具套装</h1>
-                    </div>
-                    <div>
-                        <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
-                            <i class="fas fa-times"></i>
-                        </button>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h1 class="modal-title fs-5" id="addMoldSetLabel">添加模具套装</h1>
+                        </div>
+                        <div>
+                            <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="modal-body">
-            <form method="post" class="row">
-                {% csrf_token %}
+                <div class="modal-body">
+                    <form action="{% url 'create_moldset' %}" method="post" id="moldset-form">
+                        {% csrf_token %}
+                        
+                        <!-- 模具套装名称 -->
+                        <div class="form-group mb-3">
+                            <label for="name" class="form-label">模具套装名称</label>
+                            <input type="text" name="name" id="name" class="form-control" required>
+                        </div>
 
-                {% for field in form %}
-                <div class="col-md-6">
-                    <div class="form-group">
-                        <label for="" class="form-label">{{ field.label }}</label>
-                        {{ field }}
-                    </div>
+                        <!-- 模具套装编号 -->
+                        <div class="form-group mb-3">
+                            <label for="code" class="form-label">模具套装编号</label>
+                            <input type="text" name="code" id="code" class="form-control" required>
+                        </div>
+
+                        <!-- 预警下限 -->
+                        <div class="form-group mb-3">
+                            <label for="warning_threshold" class="form-label">预警下限</label>
+                            <input type="number" name="warning_threshold" id="warning_threshold" class="form-control" value="0" required>
+                        </div>
+
+                        <!-- 负责人 -->
+                        <div class="form-group mb-3">
+                            <label for="person_in_charge" class="form-label">负责人</label>
+                            <select class="form-control" name="person_in_charge" id="person_in_charge" placeholder="选择负责人">
+                                <option value="黄振荣，施耀辉">黄振荣，施耀辉</option>
+                                <option value="周洪健">周洪健</option>
+                                <option value="陆李铭">陆李铭</option>
+                                <option value="陆水春">陆水春</option>
+                                <option value="未定" selected>未定</option>
+                            </select>
+                        </div>
+
+                        <!-- 位置 -->
+                        <div class="form-group mb-3">
+                            <label for="location" class="form-label">位置</label>
+                            <input type="text" name="location" id="location" class="form-control" required>
+                        </div>
+
+                        <!-- 分区管理 -->
+                        <div class="form-group mb-3">
+                            <label class="form-label">分区</label>
+                            <input type="hidden" id="id_partitions" name="partitions">
+                            <table class="table table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>分区名称</th>
+                                        <th>分区数量</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="partitions-table">
+                                    <tr>
+                                        <td>上冲</td>
+                                        <td><input type="number" class="form-control partition-quantity" name="partition_a" value="0" min="0" data-prefix="A"></td>
+                                    </tr>
+                                    <tr>
+                                        <td>中模</td>
+                                        <td><input type="number" class="form-control partition-quantity" name="partition_b" value="0" min="0" data-prefix="B"></td>
+                                    </tr>
+                                    <tr>
+                                        <td>下冲</td>
+                                        <td><input type="number" class="form-control partition-quantity" name="partition_c" value="0" min="0" data-prefix="C"></td>
+                                    </tr>
+                                    <tr>
+                                        <td>芯棒</td>
+                                        <td><input type="number" class="form-control partition-quantity" name="partition_d" value="0" min="0" data-prefix="D"></td>
+                                    </tr>
+                                    <tr>
+                                        <td>整形</td>
+                                        <td><input type="number" class="form-control partition-quantity" name="partition_e" value="0" min="0" data-prefix="E"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="text-end">
+                            <button type="submit" class="btn btn-primary">添加</button>
+                        </div>
+                    </form>
                 </div>
-                {% endfor %}
-                <div>
-                    <button type="submit" class="btn btn-primary">添加</button>
-                </div>
-            </form>
             </div>
-        </div>
         </div>
     </div>
 </div>
@@ -432,5 +572,44 @@
         document.getElementById('submitButton').style.display = 'none';
       }
     }
+</script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // 更新分区数据到隐藏的input
+        document.getElementById('moldset-form').addEventListener('submit', function () {
+            const partitions = {};
+            document.querySelectorAll('.partition-quantity').forEach(input => {
+                const prefix = input.getAttribute('data-prefix');  // A, B, C, D, E
+                const quantity = parseInt(input.value, 10);
+                if (quantity > 0) {
+                    for (let i = 1; i <= quantity; i++) {
+                        const secondChar = String.fromCharCode(64 + i);  // 生成A, B, C...
+                        const code = `${prefix}${secondChar}`;  // 生成代码，例如AA, AB, BA, CA...
+                        partitions[code] = quantity;
+                    }
+                }
+            });
+            document.getElementById('id_partitions').value = JSON.stringify(partitions);
+        });
+    });
+</script>
+
+<script>
+    $(document).ready(function(){
+        $('#update-all-status-form').on('submit', function(e){
+            e.preventDefault();
+            $.ajax({
+                type: 'POST',
+                url: $(this).attr('action'),
+                data: $(this).serialize(),
+                success: function(response){
+                    location.reload(); // 刷新页面以显示更新后的状态
+                },
+                error: function(){
+                    alert('更新状态时发生错误。');
+                }
+            });
+        });
+    });
 </script>
 {% endblock extra_js %}

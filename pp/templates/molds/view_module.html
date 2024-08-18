@@ -2,48 +2,202 @@
 {% load static %}
 
 {% block content %}
-<h5>模块详情</h5>
-<small>模具套装代码: {{ moldset.code }}</small>
-<small>模具套装名称: {{ moldset.name }}</small>
-<!-- 其他模具套装详情 -->
+<div class="container-fluid py-4">
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <!-- Card header -->
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="mb-0">模块信息 - {{ mold_set.name }}</h5>
+                        <p class="text-sm mb-0">模具套装编号: {{ mold_set.code }}</p>
+                    </div>
+                    <!-- Add Module Button -->
+                    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addModuleModal">新增模块</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-flush" id="datatable-basic">
+                        <thead class="thead-light">
+                            <tr>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">位置</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">唯一编号</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">入库时间</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">出库时间</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">确认出库时间</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">待出库时长</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">出借人</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">模块状态</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for module in modules %}
+                            <tr>
+                                <td class="text-sm font-weight-normal">{{ module.location_label }}</td>
+                                <td class="text-sm font-weight-normal">{{ module.unique_code }}</td>
+                                <td class="text-sm font-weight-normal">{{ module.inbound_time }}</td>
+                                <td class="text-sm font-weight-normal">{{ module.outbound_time }}</td>
+                                <td class="text-sm font-weight-normal">{{ module.confirmed_outbound_time }}</td>
+                                <td class="text-sm font-weight-normal">
+                                    {% if module.outbound_time %}
+                                        {% if module.confirmed_outbound_time %}
+                                            {% with timedelta=module.confirmed_outbound_time|timesince:module.outbound_time %}
+                                                {{ timedelta }}
+                                            {% endwith %}
+                                        {% else %}
+                                            {% with timedelta=now|timesince:module.outbound_time %}
+                                                {{ timedelta }}
+                                            {% endwith %}
+                                        {% endif %}
+                                    {% else %}
+                                        --
+                                    {% endif %}
+                                </td>
+                                <td class="text-sm font-weight-normal">{{ module.lender }}</td>
+                                <td class="text-sm font-weight-normal">{{ module.module_status }}</td>
+                                <td class="text-sm font-weight-normal">
+                                    <!-- Edit Button -->
+                                    <a href="#" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editModuleModal-{{ module.id }}">编辑</a>
+                                    <!-- Delete Button -->
+                                    <a href="#" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteModuleModal-{{ module.id }}">删除</a>
+                                </td>
+                            </tr>
 
-<h5>对应的模具模块</h5>
-<div class="table-responsive">
-    <table class="table table-flush" id="datatable-basic">
-        <thead class="thead-light">
-            <tr>
-                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">位置代号</th>
-                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">唯一编号</th>
-                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">出库时间</th>
-                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">入库时间</th>
-                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">出借人</th>
-                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">模块状态</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for module in mold_modules %}
-            <tr>
-                <td class="text-sm font-weight-normal">{{ module.location_code }}</td>
-                <td class="text-sm font-weight-normal">{{ module.unique_code }}</td>
-                <td class="text-sm font-weight-normal">{{ module.outbound_time }}</td>
-                <td class="text-sm font-weight-normal">{{ module.inbound_time }}</td>
-                <td class="text-sm font-weight-normal">{{ module.lender }}</td>
-                <td class="text-sm font-weight-normal">{{ module.get_module_status_display }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+                            <!-- Edit Module Modal -->
+                            <div class="modal fade" id="editModuleModal-{{ module.id }}" tabindex="-1" aria-labelledby="editModuleLabel" aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered modal-lg">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title" id="editModuleLabel">编辑模块 - {{ module.unique_code }}</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <form action="{% url 'edit_module' module.id %}" method="post" id="edit-module-form-{{ module.id }}">
+                                                {% csrf_token %}
+                                                <div class="mb-3">
+                                                    <label for="module_status_{{ module.id }}" class="form-label">模块状态</label>
+                                                    <select class="form-control" id="module_status_{{ module.id }}" name="module_status" required>
+                                                        <option value="available" {% if module.module_status == "available" %}selected{% endif %}>可用</option>
+                                                        <option value="pending" {% if module.module_status == "pending" %}selected{% endif %}>待出库</option>
+                                                        <option value="outbound" {% if module.module_status == "outbound" %}selected{% endif %}>已出库</option>
+                                                        <option value="damaged" {% if module.module_status == "damaged" %}selected{% endif %}>损坏</option>
+                                                    </select>
+                                                </div>
+                                                <div class="text-end">
+                                                    <button type="submit" class="btn btn-primary">保存修改</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Delete Module Modal -->
+                            <div class="modal fade" id="deleteModuleModal-{{ module.id }}" tabindex="-1" aria-labelledby="deleteModuleLabel" aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title" id="deleteModuleLabel">删除模块 - {{ module.unique_code }}</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <p>你确定要删除此模块吗？此操作不可恢复。</p>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <form action="{% url 'delete_module' module.id %}" method="post">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-danger">删除</button>
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% include 'includes/footer.html' %}
+</div>
+
+<!-- Add Module Modal -->
+<div class="modal fade" id="addModuleModal" tabindex="-1" aria-labelledby="addModuleLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addModuleLabel">新增模块</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form action="{% url 'create_module' mold_set.id %}" method="post" id="module-form">
+                    {% csrf_token %}
+                    
+                    <!-- 位置选择 -->
+                    <div class="form-group mb-3">
+                        <label for="location_code" class="form-label">位置</label>
+                        <select class="form-control" name="location_code" id="location_code" required>
+                            {% for location_code, label in location_options %}
+                                <option value="{{ location_code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">当前分区内容：{{ location_options }}</small>
+                    </div>
+                
+                    <!-- 模块状态选择 -->
+                    <div class="form-group mb-3">
+                        <label for="module_status" class="form-label">模块状态</label>
+                        <select class="form-control" name="module_status" id="module_status" required>
+                            <option value="available">可用</option>
+                            <option value="pending">待出库</option>
+                            <option value="outbound">已出库</option>
+                            <option value="damaged">损坏</option>
+                        </select>
+                    </div>
+                
+                    <!-- 出库时间 -->
+                    <div class="form-group mb-3" id="outbound_time_group" style="display:none;">
+                        <label for="outbound_time" class="form-label">出库时间</label>
+                        <input type="datetime-local" name="outbound_time" id="outbound_time" class="form-control">
+                    </div>
+                
+                    <!-- 出借人 -->
+                    <div class="form-group mb-3" id="lender_group" style="display:none;">
+                        <label for="lender" class="form-label">出借人</label>
+                        <input type="text" name="lender" id="lender" class="form-control">
+                    </div>
+                
+                    <div class="text-end">
+                        <button type="submit" class="btn btn-primary">添加</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock content %}
 
 {% block extra_js %}
-<!-- 引入 jQuery 和 DataTables JS -->
-<script src="{% static 'path/to/jquery.min.js' %}"></script>
-<script src="{% static 'path/to/datatables.min.js' %}"></script>
+<script src="{% static 'assets/js/plugins/datatables.js' %}"></script>
 <script>
     const dataTableBasic = new simpleDatatables.DataTable("#datatable-basic", {
-      searchable: false,
-      fixedHeight: true
+        searchable: false,
+        fixedHeight: true
+    });
+
+    document.getElementById('module_status').addEventListener('change', function() {
+        const status = this.value;
+        const outboundTimeGroup = document.getElementById('outbound_time_group');
+        const lenderGroup = document.getElementById('lender_group');
+        if (status === 'outbound' || status === 'damaged') {
+            outboundTimeGroup.style.display = 'block';
+            lenderGroup.style.display = 'block';
+        } else {
+            outboundTimeGroup.style.display = 'none';
+            lenderGroup.style.display = 'none';
+        }
     });
 </script>
 {% endblock extra_js %}

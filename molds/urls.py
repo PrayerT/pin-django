@@ -9,6 +9,7 @@ urlpatterns = [
     path('dashboard/', views.dashboard_view, name='dashboard'),
     path('mold_management/', table_views.table_datatables, name='mold_management'),
     path('mold_management/view_module/<str:module_code>/', views.view_module, name='view_module'),
+    path('create-moldset/', views.create_moldset, name='create_moldset'),
     # Authentication -> Register
     path('register/basic-register/', views.basic_register, name="basic_register"),
     path('register/cover-register/', views.cover_register, name="cover_register"),

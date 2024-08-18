@@ -1,5 +1,5 @@
-from django.shortcuts import render, redirect
-from .models import MoldSet
+from django.shortcuts import get_object_or_404, render, redirect
+from .models import MoldModule, MoldSet
 from .table_models import HideShowFilter, ModelFilter, PageItems, ModelChoices
 from .table_forms import MoldSetForm
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
@@ -23,7 +23,7 @@ def create_filter(request):
                 key=key,
                 defaults={'value': value}
             )
-        return redirect(reverse('table_datatables'))
+        return redirect(reverse('mold_management'))
 
 # 处理分页项数的函数
 def create_page_items(request):
@@ -33,7 +33,7 @@ def create_page_items(request):
             parent=ModelChoices.MOLDSET,
             defaults={'items_per_page': items}
         )
-        return redirect(reverse('table_datatables'))
+        return redirect(reverse('mold_management'))
 
 # 处理列显示/隐藏的函数
 def create_hide_show_filter(request):
@@ -51,7 +51,7 @@ def create_hide_show_filter(request):
 # 删除过滤条件
 def delete_filter(request, id):
     ModelFilter.objects.get(id=id, parent=ModelChoices.MOLDSET).delete()
-    return redirect(reverse('table_datatables'))
+    return redirect(reverse('mold_management'))
 
 # 核心视图函数
 def table_datatables(request):
@@ -84,9 +84,9 @@ def table_datatables(request):
     try:
         mold_sets = paginator.page(page)
     except PageNotAnInteger:
-        return redirect(reverse('table_datatables'))
+        return redirect(reverse('mold_management'))
     except EmptyPage:
-        return redirect(reverse('table_datatables'))
+        return redirect(reverse('mold_management'))
 
     if request.method == 'POST':
         form = MoldSetForm(request.POST)
@@ -107,19 +107,71 @@ def table_datatables(request):
     
     return render(request, 'pages/apps/datatables.html', context)
 
-@login_required
+def create_module(request, mold_set_id):
+    mold_set = get_object_or_404(MoldSet, id=mold_set_id)
+
+    if request.method == 'POST':
+        location_code = request.POST.get('location_code')
+        module_status = request.POST.get('module_status')
+        outbound_time = request.POST.get('outbound_time', None)
+        lender = request.POST.get('lender', '')
+
+        # 获取已有模块的数量，并生成唯一编号
+        existing_modules_count = MoldModule.objects.filter(mold_set=mold_set, location_code=location_code).count() + 1
+        unique_code = f"{mold_set.code}-{location_code}-{existing_modules_count}"
+
+        # 创建模块
+        module = MoldModule.objects.create(
+            location_code=location_code,
+            unique_code=unique_code,
+            outbound_time=outbound_time if outbound_time else None,
+            lender=lender,
+            module_status=module_status,
+            mold_set=mold_set,
+        )
+
+        # 使用 module_code 重定向到 view_module
+        return redirect('view_module', module_code=mold_set.code)
+
+    return render(request, 'molds/view_module.html', {'mold_set': mold_set})
+
+# 编辑模块视图
+def edit_module(request, module_id):
+    module = get_object_or_404(MoldModule, id=module_id)
+    
+    if request.method == 'POST':
+        module.module_status = request.POST.get('module_status')
+        module.outbound_time = request.POST.get('outbound_time')
+        module.lender = request.POST.get('lender')
+        module.save()
+        return redirect(reverse('view_module', args=[module.mold_set.code]))
+
+    return render(request, 'molds/edit_module.html', {'module': module})
+
+# 删除模块视图
+def delete_module(request, module_id):
+    module = get_object_or_404(MoldModule, id=module_id)
+    
+    if request.method == 'POST':
+        module.delete()
+        return redirect(reverse('view_module', args=[module.mold_set.code]))
+
+    return render(request, 'molds/delete_module.html', {'module': module})
+
+@login_required(login_url='/accounts/login/basic-login/')
 def post_request_handling(request, form):
     form.save()
     return redirect(request.META.get('HTTP_REFERER'))
 
-@login_required
+@login_required(login_url='/accounts/login/basic-login/')
 def delete(request, id):
     MoldSet.objects.get(id=id).delete()
     return redirect(request.META.get('HTTP_REFERER'))
 
-@login_required
+@login_required(login_url='/accounts/login/basic-login/')
 def update(request, id):
     mold_set = MoldSet.objects.get(id=id)
+    print(mold_set.code)
     if request.method == 'POST':
         for attribute, value in request.POST.items():
             if attribute == 'csrfmiddlewaretoken':
@@ -128,6 +180,14 @@ def update(request, id):
                 setattr(mold_set, attribute, value)
         mold_set.save()
     return redirect(request.META.get('HTTP_REFERER'))
+
+@login_required
+def update_all_status(request):
+    if request.method == 'POST':
+        all_mold_sets = MoldSet.objects.all()
+        for mold_set in all_mold_sets:
+            mold_set.save()  # save() 方法会自动更新 status
+        return redirect(request.META.get('HTTP_REFERER'))
 
 # Export as CSV
 class ExportCSVView(View):
