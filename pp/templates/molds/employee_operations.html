@@ -1,0 +1,212 @@
+{% extends "layouts/base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-sm">
+            <button type="button" class="btn btn-primary w-100" data-bs-toggle="modal" data-bs-target="#inboundModal">
+                入库
+            </button>
+        </div>
+        <div class="col-sm">
+            <button type="button" class="btn btn-success w-100" data-bs-toggle="modal" data-bs-target="#outboundModal">
+                出库
+            </button>
+        </div>
+        <div class="col-sm">
+            <button type="button" class="btn btn-danger w-100" data-bs-toggle="modal" data-bs-target="#damageReportModal">
+                报损
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 入库 Modal -->
+<div class="modal fade" id="inboundModal" tabindex="-1" aria-labelledby="inboundModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="inboundModalLabel">入库操作</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="inboundForm" method="post" action="{% url 'inbound_operation' %}">
+                    {% csrf_token %}
+                    
+                    <!-- 第一步：选择模具套装 -->
+                    <div class="mb-3">
+                        <label for="moldSetCode" class="form-label">输入模具套装编号</label>
+                        <input type="text" class="form-control" id="moldSetCode" name="mold_set_code" placeholder="请输入模具套装编号" onblur="loadLocations(this.value)">
+                    </div>
+
+                    <!-- 第二步：选择位置 -->
+                    <div class="mb-3 d-none" id="locationContainer">
+                        <label for="location" class="form-label">选择位置</label>
+                        <select class="form-select" id="location" name="location" onchange="loadModules(this.value)">
+                            <option value="" selected disabled>请选择位置</option>
+                            <!-- 动态加载选项 -->
+                        </select>
+                    </div>
+
+                    <!-- 第三步：选择模块 -->
+                    <div class="mb-3 d-none" id="moduleContainer">
+                        <label class="form-label">选择模块编号</label>
+                        <div class="d-flex flex-wrap">
+                            <!-- 动态生成的多选框选项将被插入到这里 -->
+                        </div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                        <button type="submit" class="btn btn-primary">保存</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 出库 Modal -->
+<div class="modal fade" id="outboundModal" tabindex="-1" aria-labelledby="outboundModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="outboundModalLabel">出库操作</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Form content goes here -->
+                <p>出库操作表单占位符</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-success">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 报损 Modal -->
+<div class="modal fade" id="damageReportModal" tabindex="-1" aria-labelledby="damageReportModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="damageReportModalLabel">报损操作</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Form content goes here -->
+                <p>报损操作表单占位符</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-danger">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 操作记录表格 -->
+<div class="container mt-4">
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th scope="col">序号</th>
+                <th scope="col">时间</th>
+                <th scope="col">操作</th>
+                <th scope="col">模具编号</th>
+                <th scope="col">模块编号</th>
+                <th scope="col">出借人</th>
+                <th scope="col">状态</th>
+                <th scope="col">确认出库时间</th>
+                <th scope="col">等待出库时间</th>
+                <th scope="col">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in operation_data %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ item.record.operation_time }}</td>
+                <td>{{ item.record.operation_type }}</td>
+                <td>{{ item.record.mold.code }}</td>
+                <td>{{ item.record.mold_module.unique_code }}</td>
+                <td>{{ item.lender }}</td>
+                <td>{{ item.status }}</td>
+                <td>{{ item.confirmed_outbound_time }}</td>
+                <td>{{ item.waiting_hours }}</td>
+                <td>
+                    {% if item.show_confirm_button %}
+                        <a href="{% url 'confirm_outbound' item.record.id %}" class="btn btn-success btn-sm">确认</a>
+                    {% else %}
+                        --
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock content %}
+{% block extra_js %}
+<script>
+    function loadLocations(moldSetCode) {
+        if (moldSetCode) {
+            // 发起AJAX请求以获取 location_code 数据
+            fetch(`get-module-locations/${moldSetCode}/`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.locations.length > 0) {
+                    const locationSelect = document.getElementById('location');
+                    console.log(data);
+                    locationSelect.innerHTML = '<option value="" selected disabled>请选择位置</option>';
+                    data.locations.forEach(location => {
+                        locationSelect.innerHTML += `<option value="${location}">${location}</option>`;
+                    });
+                    document.getElementById('locationContainer').classList.remove('d-none');
+                } else {
+                    alert("没有找到相关位置，请检查输入是否正确。");
+                }
+            });
+        }
+    }
+    
+    function loadModules(location) {
+        const moldSetCode = document.getElementById('moldSetCode').value;
+        if (location && moldSetCode) {
+            // 发起AJAX请求以获取模块数据
+            fetch(`get-modules/${moldSetCode}/${location}/`)
+            .then(response => response.json())
+            .then(data => {
+                const moduleContainer = document.getElementById('moduleContainer');
+                moduleContainer.innerHTML = ''; // 清空旧的模块选项
+                
+                data.modules.forEach(module => {
+                    // 创建多选框选项
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.value = module.id;
+                    checkbox.name = 'modules';
+                    checkbox.id = `module-${module.id}`;
+                    checkbox.classList.add('form-check-input');
+    
+                    const label = document.createElement('label');
+                    label.htmlFor = `module-${module.id}`;
+                    label.classList.add('form-check-label');
+                    label.textContent = module.unique_code;
+    
+                    const div = document.createElement('div');
+                    div.classList.add('form-check', 'me-3');
+                    div.appendChild(checkbox);
+                    div.appendChild(label);
+    
+                    moduleContainer.appendChild(div);
+                });
+                
+                document.getElementById('moduleContainer').classList.remove('d-none');
+            });
+        }
+    }
+</script>
+{% endblock extra_js %}

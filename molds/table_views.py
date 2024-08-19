@@ -13,15 +13,19 @@ import json
 # 创建或更新过滤条件
 def create_filter(request):
     if request.method == "POST":
+        # 先删除所有现有的筛选条件
+        ModelFilter.objects.filter(parent=ModelChoices.MOLDSET).delete()
+
+        # 然后添加新的筛选条件
         keys = request.POST.getlist('key')
         values = request.POST.getlist('value')
         for i in range(len(keys)):
             key = keys[i]
             value = values[i]
-            ModelFilter.objects.update_or_create(
+            ModelFilter.objects.create(
                 parent=ModelChoices.MOLDSET,
                 key=key,
-                defaults={'value': value}
+                value=value
             )
         return redirect(reverse('mold_management'))
 

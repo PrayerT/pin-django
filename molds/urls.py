@@ -10,6 +10,13 @@ urlpatterns = [
     path('mold_management/', table_views.table_datatables, name='mold_management'),
     path('mold_management/view_module/<str:module_code>/', views.view_module, name='view_module'),
     path('create-moldset/', views.create_moldset, name='create_moldset'),
+    path('employee-operations/', views.employee_operations, name='employee_operations'),
+    path('inbound-operation/', views.inbound_operation, name='inbound_operation'),
+    path('outbound-operation/', views.outbound_operation, name='outbound_operation'),
+    path('confirm-outbound/<int:operation_id>/', views.confirm_outbound, name='confirm_outbound'),
+    path('damage-report-operation/', views.damage_report_operation, name='damage_report_operation'),
+    path('employee-operations/get-module-locations/<str:mold_set_code>/', views.get_module_locations, name='get_locations'),
+    path('employee-operations/get-modules/<str:mold_set_code>/<str:location>/', views.get_modules, name='get_modules'),
     # Authentication -> Register
     path('register/basic-register/', views.basic_register, name="basic_register"),
     path('register/cover-register/', views.cover_register, name="cover_register"),

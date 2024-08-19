@@ -21,8 +21,8 @@
       </a>
     </li>
 
-    {% comment %} <li class="nav-item">
-      <a class="nav-link {% if 'operation_management' in parent %}active{% endif %}" href="{% url 'operation_management' %}">
+    <li class="nav-item">
+      <a class="nav-link {% if 'employee_operations' in parent %}active{% endif %}" href="{% url 'employee_operations' %}">
         <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
           <i class="ni ni-settings text-dark text-sm opacity-10"></i>
         </div>
@@ -30,7 +30,7 @@
       </a>
     </li>
 
-    <li class="nav-item">
+    {% comment %} <li class="nav-item">
       <a class="nav-link {% if 'all_accounts' in parent %}active{% endif %}" href="{% url 'all_accounts' %}">
         <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
           <i class="ni ni-single-02 text-dark text-sm opacity-10"></i>
@@ -68,7 +68,7 @@
     </li>
 
     {% comment %} <li class="nav-item">
-      <a class="nav-link {% if 'operation_management' in parent %}active{% endif %}" href="{% url 'operation_management' %}">
+      <a class="nav-link {% if 'employee_operations' in parent %}active{% endif %}" href="{% url 'employee_operations' %}">
         <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
           <i class="ni ni-settings text-dark text-sm opacity-10"></i>
         </div>

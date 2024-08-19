@@ -26,62 +26,29 @@
 {% block content %}
 <div class="container-fluid py-4">
     <div class="row">
-        <div class="d-flex justify-content-between mb-4">
-            <form class="search">
-                <div class="d-flex gap-3 align-items-start">
-                    <input type="text" placeholder="查找模具" name="search" id="" class="form-control">
-                    <button type="submit" class="btn btn-primary px-3">
-                        <i class="fas fa-search"></i>
-                    </button>
-                </div>
-            </form>
-            <div class="hide-show">
+        <div class="d-flex justify-content-end mb-4">
+            <!-- 左侧的页面大小选择下拉框 -->
+            <div class="page-size ms-auto me-3">
                 <form method="post">
-                    <div class="dropdown">
-                        <button class="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            隐藏或展示列
-                        </button>
-                        <div id="dropdownDefaultCheckbox">
-                            <ul class="dropdown-menu hide-show-dropdown px-3">
-                                {% for field_name in field_names %}
-                                    <div class="form-check mb-2">
-                                        <input class="form-check-input" {% if field_name.value %} checked {% endif %} type="checkbox" data-target="{{ field_name.key }}" value="" id="checkbox-item-{{ field_name.id }}">
-                                        <label class="form-check-label" for="checkbox-item-{{ field_name.id }}">
-                                            {{ field_name.key }}
-                                        </label>
-                                    </div>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                    </div>
+                    {% csrf_token %}
+                    <select onchange="getPageItems(this)" name="" id="" class="form-select">
+                        <option {% if items == 5 %} selected {% endif %} value="5">5条</option>
+                        <option {% if items == 10 %} selected {% endif %} value="10">10条</option>
+                        <option {% if items == 15 %} selected {% endif %} value="15">15条</option>
+                        <option {% if items == 25 %} selected {% endif %} value="25">25条</option>
+                        <option {% if items == 50 %} selected {% endif %} value="50">50条</option>
+                        <option {% if items == 100 %} selected {% endif %} value="100">100条</option>
+                    </select>
                 </form>
             </div>
-            <div class="page-size">
-                <div class="d-flex gap-2">
-                    <form method="post">
-                        {% csrf_token %}
-                        <select onchange="getPageItems(this)" name="" id="" class="form-select">
-                            <option {% if items == 5 %} selected {% endif %} value="5">5条</option>
-                            <option {% if items == 10 %} selected {% endif %} value="10">10条</option>
-                            <option {% if items == 15 %} selected {% endif %} value="15">15条</option>
-                            <option {% if items == 25 %} selected {% endif %} value="25">25条</option>
-                            <option {% if items == 50 %} selected {% endif %} value="50">50条</option>
-                            <option {% if items == 100 %} selected {% endif %} value="100">100条</option>
-                        </select>
-                    </form>
-                    <div>
-                        <button data-bs-toggle="modal" data-bs-target="#addMoldSet" type="button" class="btn btn-primary px-3">
-                            添加模具套装
-                        </button>
-                    </div>
-                    <div class="d-flex">
-                        <a data-bs-toggle="modal" data-bs-target="#exportCSV">
-                            <img class="export-csv-img" src="{% static "assets/img/csv.png" %}" alt="">
-                        </a>
-                    </div>
-                </div>
+            
+            <!-- 中间的添加模具套装按钮 -->
+            <div>
+                <button data-bs-toggle="modal" data-bs-target="#addMoldSet" type="button" class="btn btn-primary px-3">
+                    添加模具套装
+                </button>
             </div>
-        </div>
+        </div>        
         <div class="mb-4">
             <form action="{% url "create_filter" %}" method="post">
                 {% csrf_token %}
@@ -464,62 +431,6 @@
 {% endblock content %}
 
 {% block extra_js %}
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-      var checkboxes = document.querySelectorAll('#dropdownDefaultCheckbox input[type="checkbox"]');
-      
-      checkboxes.forEach(function (checkbox) {
-  
-        var targetColumnId = checkbox.getAttribute('data-target');
-        var targetColumn = document.getElementById('th_' + targetColumnId);
-        var exportTargetColumn = document.getElementById('th_' + targetColumnId + '_export');
-        var targetDataCells = document.querySelectorAll('.td_' + targetColumnId);
-  
-        if (checkbox.checked) {
-          targetColumn.style.display = 'none';
-          exportTargetColumn.style.display = 'none';
-          targetDataCells.forEach(function (dataCell) {
-            dataCell.style.display = 'none';
-          });
-        }
-  
-        checkbox.addEventListener('change', function () {
-          var targetColumnId = this.getAttribute('data-target');
-          var targetColumn = document.getElementById('th_' + targetColumnId);
-          var exportTargetColumn = document.getElementById('th_' + targetColumnId + '_export');
-          var targetDataCells = document.querySelectorAll('.td_' + targetColumnId);
-          
-          if (this.checked) {
-            targetColumn.style.display = 'none';
-            exportTargetColumn.style.display = 'none';
-            targetDataCells.forEach(function (dataCell) {
-              dataCell.style.display = 'none';
-            });
-          } else {
-            targetColumn.style.display = '';
-            exportTargetColumn.style.display = '';
-            targetDataCells.forEach(function (dataCell) {
-              dataCell.style.display = '';
-            });
-          }
-  
-          fetch('/tables/create-hide-show-items/', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/x-www-form-urlencoded',
-              'X-CSRFToken': '{{ csrf_token }}',
-            },
-            body: JSON.stringify({
-              key: targetColumnId,
-              value: this.checked
-            })
-          })
-  
-        });
-      });
-    });
-</script>
-
 <script>
     function getPageItems(selectObject) {
       var value = selectObject.value;

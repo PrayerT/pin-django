@@ -1,8 +1,13 @@
+from datetime import datetime, timezone
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.views import LoginView, PasswordResetView, PasswordChangeView, PasswordResetConfirmView
+
+from molds.templatetags.utils import JsonResponse
 from .forms import RegistrationForm, LoginForm, UserPasswordResetForm, UserSetPasswordForm, UserPasswordChangeForm
 from django.contrib.auth import logout
 from .models import *
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
 
 def default(request):
     context = {
@@ -114,6 +119,190 @@ def view_module(request, module_code):
     }
 
     return render(request, 'molds/view_module.html', context)
+
+def employee_operations(request):
+    operation_records = OperationRecord.objects.all().order_by('-operation_time')  # 按操作时间降序排列
+    
+    operation_data = []
+    for record in operation_records:
+        if record.operation_type == 'outbound':
+            if record.confirmed_outbound_time:
+                waiting_time = record.confirmed_outbound_time - record.operation_time
+            else:
+                waiting_time = timezone.now() - record.operation_time
+            
+            waiting_hours = waiting_time.total_seconds() / 3600
+            lender = record.lender
+            status = record.status
+            confirmed_outbound_time = record.confirmed_outbound_time
+            show_confirm_button = record.status == '待确认'
+        else:
+            waiting_hours = '--'
+            lender = '--'
+            status = '--'
+            confirmed_outbound_time = '--'
+            show_confirm_button = False  # 仅当操作类型为outbound时才可能显示确认按钮
+
+        operation_data.append({
+            'record': record,
+            'waiting_hours': waiting_hours,
+            'lender': lender,
+            'status': status,
+            'confirmed_outbound_time': confirmed_outbound_time,
+            'show_confirm_button': show_confirm_button
+        })
+
+    context = {
+        'operation_data': operation_data,
+    }
+    return render(request, 'molds/employee_operations.html', context)
+
+@login_required
+def inbound_operation(request):
+    if request.method == 'POST':
+        mold_set_code = request.POST['mold_set_code']
+        module_ids = request.POST.getlist('modules')
+        
+        mold_set = MoldSet.objects.get(code=mold_set_code)
+        modules = MoldModule.objects.filter(id__in=module_ids)
+        
+        for module in modules:
+            # 创建操作记录
+            OperationRecord.objects.create(
+                operation_type='inbound',
+                operator=request.user,
+                mold=mold_set,
+                mold_module=module,
+                status='待确认'  # 示例状态
+            )
+            # 更新模块状态为 'available'
+            module.module_status = 'available'
+            module.save()
+            
+        return redirect('employee_operations')
+
+@login_required
+def outbound_operation(request):
+    if request.method == 'POST':
+        mold_set_id = request.POST['mold_set']
+        module_ids = request.POST.getlist('modules')
+        
+        mold_set = MoldSet.objects.get(id=mold_set_id)
+        modules = MoldModule.objects.filter(id__in=module_ids)
+        
+        for module in modules:
+            OperationRecord.objects.create(
+                operation_type='outbound',
+                operator=request.user,
+                mold=mold_set,
+                mold_module=module,
+                status='待确认'  # Example status
+            )
+        return redirect('employee_operations')
+    
+@login_required
+def confirm_outbound(request, operation_id):
+    operation_record = get_object_or_404(OperationRecord, id=operation_id)
+
+    if operation_record.status == '待确认':
+        # 更新所有相关模块的状态为 '已出库'
+        mold_module = operation_record.mold_module
+        mold_module.module_status = '已出库'
+        mold_module.save()
+
+        # 更新操作记录的状态和确认出库时间
+        operation_record.status = '已出库'
+        operation_record.confirmed_outbound_time = timezone.now()
+        operation_record.save()
+
+    return redirect('employee_operations')
+
+@login_required
+def damage_report_operation(request):
+    if request.method == 'POST':
+        mold_set_id = request.POST['mold_set']
+        module_ids = request.POST.getlist('modules')
+        
+        mold_set = MoldSet.objects.get(id=mold_set_id)
+        modules = MoldModule.objects.filter(id__in=module_ids)
+        
+        for module in modules:
+            OperationRecord.objects.create(
+                operation_type='damage_report',
+                operator=request.user,
+                mold=mold_set,
+                mold_module=module,
+                status='待确认'  # Example status
+            )
+        return redirect('employee_operations')
+
+@login_required
+def get_module_locations(request, mold_set_code):
+    try:
+        mold_set = MoldSet.objects.get(code=mold_set_code)
+        modules = MoldModule.objects.filter(mold_set=mold_set)
+
+        # 分区代号和名称的映射
+        partition_labels = {
+            'A': '上冲',
+            'B': '中模',
+            'C': '下冲',
+            'D': '芯棒',
+            'E': '整形'
+        }
+
+        locations = []
+        for module in modules:
+            if len(module.location_code) >= 2:
+                location_prefix = module.location_code[0]  # 获取位置代号的前缀，如 'A', 'B', 等
+                position_number = ord(module.location_code[1]) - 64  # 将 'A' 转换为 1, 'B' 转换为 2, 等
+                location_label = f"{partition_labels.get(location_prefix, '')}{position_number}"
+                locations.append((location_prefix, position_number, location_label))
+            else:
+                locations.append(("未知", 0, "未知位置"))  # 或者使用其他默认值
+
+        # 按 location_prefix 和 position_number 进行排序
+        locations.sort(key=lambda x: (x[0], x[1]))
+
+        # 提取排序后的 location_label
+        sorted_locations = [loc[2] for loc in locations]
+
+        return JsonResponse({'locations': sorted_locations})
+    except MoldSet.DoesNotExist:
+        return JsonResponse({'locations': []})
+
+@login_required
+def get_modules(request, mold_set_code, location):
+    try:
+        mold_set = MoldSet.objects.get(code=mold_set_code)
+
+        # 分区代号和名称的映射
+        partition_labels = {
+            '上冲': 'A',
+            '中模': 'B',
+            '下冲': 'C',
+            '芯棒': 'D',
+            '整形': 'E'
+        }
+
+        # 解析前端传来的 location
+        import re
+        match = re.match(r'([^\d]+)(\d+)', location)
+        if match:
+            prefix_label = match.group(1)
+            number = int(match.group(2))
+            location_prefix = partition_labels.get(prefix_label, '')
+            location_code = f"{location_prefix}{chr(64 + number)}"  # 将数字还原为字母
+
+            # 根据还原后的 location_code 查询模块
+            modules = MoldModule.objects.filter(mold_set=mold_set, location_code=location_code).exclude(module_status='available')
+            module_data = [{'id': module.id, 'unique_code': module.unique_code} for module in modules]
+            return JsonResponse({'modules': module_data})
+
+        return JsonResponse({'modules': []})
+
+    except MoldSet.DoesNotExist:
+        return JsonResponse({'modules': []})
 
 # Authentication -> Register
 def basic_register(request):
