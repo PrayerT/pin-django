@@ -35,24 +35,28 @@
                             <tr>
                                 <td class="text-sm font-weight-normal">{{ module.location_label }}</td>
                                 <td class="text-sm font-weight-normal">{{ module.unique_code }}</td>
-                                <td class="text-sm font-weight-normal">{{ module.inbound_time }}</td>
-                                <td class="text-sm font-weight-normal">{{ module.outbound_time }}</td>
-                                <td class="text-sm font-weight-normal">{{ module.confirmed_outbound_time }}</td>
                                 <td class="text-sm font-weight-normal">
-                                    {% if module.outbound_time %}
-                                        {% if module.confirmed_outbound_time %}
-                                            {% with timedelta=module.confirmed_outbound_time|timesince:module.outbound_time %}
-                                                {{ timedelta }}
-                                            {% endwith %}
-                                        {% else %}
-                                            {% with timedelta=now|timesince:module.outbound_time %}
-                                                {{ timedelta }}
-                                            {% endwith %}
-                                        {% endif %}
+                                    {% if module.inbound_time %}
+                                        {{ module.inbound_time|date:"Y年m月d日 h:i A" }}
                                     {% else %}
                                         --
                                     {% endif %}
                                 </td>
+                                <td class="text-sm font-weight-normal">
+                                    {% if module.outbound_time %}
+                                        {{ module.outbound_time|date:"Y年m月d日 h:i A" }}
+                                    {% else %}
+                                        --
+                                    {% endif %}
+                                </td>
+                                <td class="text-sm font-weight-normal">
+                                    {% if module.confirmed_outbound_time %}
+                                        {{ module.confirmed_outbound_time|date:"Y年m月d日 h:i A" }}
+                                    {% else %}
+                                        --
+                                    {% endif %}
+                                </td>
+                                <td class="text-sm font-weight-normal">{{ module.waiting_hours }}</td>
                                 <td class="text-sm font-weight-normal">{{ module.lender }}</td>
                                 <td class="text-sm font-weight-normal">{{ module.module_status }}</td>
                                 <td class="text-sm font-weight-normal">
@@ -187,17 +191,25 @@
         fixedHeight: true
     });
 
-    document.getElementById('module_status').addEventListener('change', function() {
-        const status = this.value;
-        const outboundTimeGroup = document.getElementById('outbound_time_group');
-        const lenderGroup = document.getElementById('lender_group');
-        if (status === 'outbound' || status === 'damaged') {
-            outboundTimeGroup.style.display = 'block';
-            lenderGroup.style.display = 'block';
-        } else {
-            outboundTimeGroup.style.display = 'none';
-            lenderGroup.style.display = 'none';
-        }
-    });
+    // 使用后端传递的 mold_set_id
+    const moldSetId = {{ mold_set.id }};
+    
+    function checkNeedRefresh() {
+        fetch(`/accounts/check-need-refresh/${moldSetId}/`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.need_refresh) {
+                console.log("MoldSet needs refresh. Reloading page.");
+                location.reload();  // 如果需要刷新，刷新页面
+            }
+        })
+        .catch(error => {
+            console.error('Error checking need refresh:', error);
+        });
+    }
+
+    // 每秒检查一次
+    setInterval(checkNeedRefresh, 1000);
+
 </script>
 {% endblock extra_js %}
