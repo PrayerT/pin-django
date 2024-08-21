@@ -20,16 +20,24 @@ def dashboard_view(request):
     # 获取MoldSet中status为enough和not_enough的比例
     moldset_status_data = MoldSet.objects.values('status').annotate(count=models.Count('status'))
     
-    # 获取MoldSet中status为not_enough的name和code
-    not_enough_molds = MoldSet.objects.filter(status='not_enough').values('name', 'code')
+    # 获取MoldSet中status为not_enough的name, code, available_sets和warning_threshold
+    not_enough_molds = []
+    for mold in MoldSet.objects.filter(status='not_enough'):
+        not_enough_molds.append({
+            'name': mold.name,
+            'code': mold.code,
+            'available_sets': mold.available_sets,
+            'warning_threshold': mold.warning_threshold
+        })
     
     # 获取MoldModule中所有module_status的占比
     moldmodule_status_data = MoldModule.objects.values('module_status').annotate(count=models.Count('module_status'))
+    print("moldmodule_status_data:", moldmodule_status_data)
     
     context = {
-        'moldset_status_data': moldset_status_data,
-        'not_enough_molds': not_enough_molds,
-        'moldmodule_status_data': moldmodule_status_data,
+        'moldset_status_data': list(moldset_status_data),  # 将QuerySet转换为列表以便JSON序列化
+        'not_enough_molds': not_enough_molds,  # 传递手动计算后的数据
+        'moldmodule_status_data': list(moldmodule_status_data),  # 同上
     }
     
     return render(request, 'pages/dashboards/default.html', context)

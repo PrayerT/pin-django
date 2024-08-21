@@ -3,17 +3,65 @@
 
 {% block content %}
 <div class="container-fluid py-4">
-    <!-- 模具饼图 -->
+    <!-- 模具状态概览饼图 -->
     <div class="card mb-3">
         <div class="card-body p-3">
             <h5 class="card-title">模具状态概览</h5>
-            <div class="chart">
-                <canvas id="moldset-pie-chart" class="chart-canvas" height="300px"></canvas>
+            <div class="row">
+                <div class="col-7 text-start">
+                    <div class="chart">
+                        <canvas id="moldset-pie-chart" class="chart-canvas" height="200"></canvas>
+                    </div>
+                </div>
+                <div class="col-5 my-auto">
+                    <!-- 图例部分 -->
+                    <span class="badge badge-md badge-dot me-4 d-block text-start">
+                        <i style="background-color: #17c1e8;"></i>
+                        <span class="text-dark text-xs">可用</span>
+                    </span>
+                    <span class="badge badge-md badge-dot me-4 d-block text-start">
+                        <i style="background-color: #cb0c9f;"></i>
+                        <span class="text-dark text-xs">需补充</span>
+                    </span>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- 模具table -->
+    <!-- 所有模具模块状态概览饼图 -->
+    <div class="card mb-3">
+        <div class="card-body p-3">
+            <h5 class="card-title">所有模具模块状态概览</h5>
+            <div class="row">
+                <div class="col-7 text-start">
+                    <div class="chart">
+                        <canvas id="moldmodule-pie-chart" class="chart-canvas" height="200"></canvas>
+                    </div>
+                </div>
+                <div class="col-5 my-auto">
+                    <!-- 图例部分 -->
+                    <span class="badge badge-md badge-dot me-4 d-block text-start">
+                        <i style="background-color: #2196F3;"></i>
+                        <span class="text-dark text-xs">可用</span>
+                    </span>
+                    <span class="badge badge-md badge-dot me-4 d-block text-start">
+                        <i style="background-color: #FFC107;"></i>
+                        <span class="text-dark text-xs">待出库</span>
+                    </span>
+                    <span class="badge badge-md badge-dot me-4 d-block text-start">
+                        <i style="background-color: #FF9800;"></i>
+                        <span class="text-dark text-xs">已出库</span>
+                    </span>
+                    <span class="badge badge-md badge-dot me-4 d-block text-start">
+                        <i style="background-color: #F44336;"></i>
+                        <span class="text-dark text-xs">损坏</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 在预警值以下的模具表格 -->
     <div class="card card-frame">
         <div class="card-body">
             <h5 class="card-title">在预警值以下的模具</h5>
@@ -21,8 +69,10 @@
                 <table class="table align-items-center mb-0">
                     <thead>
                         <tr>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Name</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Code</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">名称</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">编号</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">可用套数</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">预警套数</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -30,6 +80,8 @@
                         <tr>
                             <td>{{ mold.name }}</td>
                             <td>{{ mold.code }}</td>
+                            <td>{{ mold.available_sets }}</td>  <!-- 可用套数 -->
+                            <td>{{ mold.warning_threshold }}</td>  <!-- 预警套数 -->
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -37,53 +89,99 @@
             </div>
         </div>
     </div>
-
-    <!-- MoldModule 饼图 -->
-    <div class="card mb-3">
-        <div class="card-body p-3">
-            <h5 class="card-title">所有模具模块状态概览</h5>
-            <div class="chart">
-                <canvas id="moldmodule-pie-chart" class="chart-canvas" height="300px"></canvas>
-            </div>
-        </div>
-    </div>
 </div>
 {% endblock content %}
 
 {% block extra_js %}
+<script src="{% static 'assets/js/plugins/chartjs.min.js' %}"></script>
 <script>
-    // 模具饼图数据
+    // 模具状态概览饼图数据
     var moldsetStatusData = {{ moldset_status_data|safe }};
-    var moldsetLabels = moldsetStatusData.map(item => item.status);
+    var moldsetLabels = moldsetStatusData.map(item => item.status == 'enough' ? '可用' : '需补充');
     var moldsetValues = moldsetStatusData.map(item => item.count);
 
-    var ctx = document.getElementById('moldset-pie-chart').getContext('2d');
-    new Chart(ctx, {
-        type: 'pie',
+    var ctxMoldSet = document.getElementById('moldset-pie-chart').getContext('2d');
+    new Chart(ctxMoldSet, {
+        type: "pie",
         data: {
             labels: moldsetLabels,
             datasets: [{
+                label: "模具状态",
+                weight: 9,
+                cutout: 0,
+                tension: 0.9,
+                pointRadius: 2,
+                borderWidth: 2,
+                backgroundColor: ['#17c1e8', '#cb0c9f'], // 确保颜色与图例一致
                 data: moldsetValues,
-                backgroundColor: ['#4CAF50', '#FF5722']
-            }]
-        }
+                fill: false
+            }],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false,
+                }
+            },
+            interaction: {
+                intersect: false,
+                mode: 'index',
+            },
+        },
     });
 
-    // MoldModule 饼图数据
+    // 所有模具模块状态概览饼图数据
+    var predefinedOrder = ['available', 'pending', 'outbound', 'damaged'];
+
     var moldmoduleStatusData = {{ moldmodule_status_data|safe }};
-    var moldmoduleLabels = moldmoduleStatusData.map(item => item.module_status);
+    
+    // 通过排序确保数据与颜色顺序一致
+    moldmoduleStatusData.sort(function(a, b) {
+        return predefinedOrder.indexOf(a.module_status) - predefinedOrder.indexOf(b.module_status);
+    });
+    var moldmoduleLabels = moldmoduleStatusData.map(item => {
+        switch(item.module_status) {
+            case 'available': return '可用';
+            case 'pending': return '待出库';
+            case 'outbound': return '已出库';
+            case 'damaged': return '损坏';
+            default: return item.module_status;
+        }
+    });
     var moldmoduleValues = moldmoduleStatusData.map(item => item.count);
 
-    var ctx = document.getElementById('moldmodule-pie-chart').getContext('2d');
-    new Chart(ctx, {
-        type: 'pie',
+    var ctxMoldModule = document.getElementById('moldmodule-pie-chart').getContext('2d');
+    new Chart(ctxMoldModule, {
+        type: "pie",
         data: {
             labels: moldmoduleLabels,
             datasets: [{
+                label: "模块状态",
+                weight: 9,
+                cutout: 0,
+                tension: 0.9,
+                pointRadius: 2,
+                borderWidth: 2,
+                backgroundColor: ['#2196F3', '#FFC107', '#FF9800', '#F44336'], // 确保颜色与图例一致
                 data: moldmoduleValues,
-                backgroundColor: ['#2196F3', '#FFC107', '#FF9800', '#F44336']
-            }]
-        }
+                fill: false
+            }],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false,
+                }
+            },
+            interaction: {
+                intersect: false,
+                mode: 'index',
+            },
+        },
     });
 </script>
 {% endblock extra_js %}

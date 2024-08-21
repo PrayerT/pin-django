@@ -37,7 +37,7 @@
                     <!-- 第一步：输入模具套装编号 -->
                     <div class="mb-3">
                         <label for="moldSetCodeInbound" class="form-label">输入模具套装编号</label>
-                        <input type="text" class="form-control" id="moldSetCodeInbound" name="mold_set_code" placeholder="请输入模具套装编号" onblur="loadInboundModules(this.value)">
+                        <input type="text" class="form-control" id="moldSetCodeInbound" name="mold_set_code" placeholder="请输入模具套装编号">
                     </div>
 
                     <!-- 第二步：选择模块 -->
@@ -50,7 +50,7 @@
 
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
-                        <button type="submit" class="btn btn-primary">保存</button>
+                        <button type="submit" class="btn btn-primary" disabled id="inboundSaveButton">保存</button>
                     </div>
                 </form>
             </div>
@@ -73,7 +73,7 @@
                     <!-- 第一步：输入模具套装编号 -->
                     <div class="mb-3">
                         <label for="moldSetCodeOutbound" class="form-label">输入模具套装编号</label>
-                        <input type="text" class="form-control" id="moldSetCodeOutbound" name="mold_set_code" placeholder="请输入模具套装编号" onblur="loadOutboundModules(this.value)">
+                        <input type="text" class="form-control" id="moldSetCodeOutbound" name="mold_set_code" placeholder="请输入模具套装编号">
                     </div>
 
                     <!-- 第二步：选择模块 -->
@@ -92,7 +92,7 @@
 
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
-                        <button type="submit" class="btn btn-primary">保存</button>
+                        <button type="submit" class="btn btn-primary" disabled id="outboundSaveButton">保存</button>
                     </div>
                 </form>
             </div>
@@ -115,7 +115,7 @@
                     <!-- 第一步：输入模具套装编号 -->
                     <div class="mb-3">
                         <label for="moldSetCodeDamage" class="form-label">输入模具套装编号</label>
-                        <input type="text" class="form-control" id="moldSetCodeDamage" name="mold_set_code" placeholder="请输入模具套装编号" onblur="loadDamageModules(this.value)">
+                        <input type="text" class="form-control" id="moldSetCodeDamage" name="mold_set_code" placeholder="请输入模具套装编号">
                     </div>
 
                     <!-- 第二步：选择模块 -->
@@ -128,7 +128,7 @@
 
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
-                        <button type="submit" class="btn btn-danger">报损</button>
+                        <button type="submit" class="btn btn-danger" disabled id="damageSaveButton">报损</button>
                     </div>
                 </form>
             </div>
@@ -184,13 +184,39 @@
 {% endblock content %}
 {% block extra_js %}
 <script>
+    // 监听输入框字符数变化，达到5位时触发筛选逻辑
+    document.getElementById('moldSetCodeInbound').addEventListener('input', function() {
+        console.log('Inbound input:', this.value);
+        if (this.value.length === 5) {
+            loadInboundModules(this.value);
+        }
+        checkInboundFormValidity();
+    });
+
+    document.getElementById('moldSetCodeOutbound').addEventListener('input', function() {
+        console.log('Outbound input:', this.value);
+        if (this.value.length === 5) {
+            loadOutboundModules(this.value);
+        }
+        checkOutboundFormValidity();
+    });
+
+    document.getElementById('moldSetCodeDamage').addEventListener('input', function() {
+        console.log('Damage input:', this.value);
+        if (this.value.length === 5) {
+            loadDamageModules(this.value);
+        }
+        checkDamageFormValidity();
+    });
+
     // 加载入库模块
     function loadInboundModules(moldSetCode) {
         if (moldSetCode) {
-            // 发起AJAX请求以获取状态不为 'available' 的模块数据
+            console.log('Loading inbound modules for:', moldSetCode);
             fetch(`get-inbound-modules/${moldSetCode}/`)
             .then(response => response.json())
             .then(data => {
+                console.log('Inbound modules loaded:', data);
                 const moduleContainer = document.getElementById('inboundModuleContainer');
                 moduleContainer.innerHTML = ''; // 清空旧的模块选项
                 
@@ -218,6 +244,13 @@
                     });
                     
                     document.getElementById('inboundModuleContainer').classList.remove('d-none');
+                    
+                    // 添加复选框的事件监听器
+                    document.querySelectorAll('#inboundModuleContainer input[type="checkbox"]').forEach(function(checkbox) {
+                        checkbox.addEventListener('change', checkInboundFormValidity);
+                    });
+
+                    checkInboundFormValidity();
                 } else {
                     alert("没有可用的模块可供选择。");
                 }
@@ -228,10 +261,11 @@
     // 加载出库模块
     function loadOutboundModules(moldSetCode) {
         if (moldSetCode) {
-            // 发起AJAX请求以获取状态为 'available' 的模块数据
+            console.log('Loading outbound modules for:', moldSetCode);
             fetch(`get-outbound-modules/${moldSetCode}/`)
             .then(response => response.json())
             .then(data => {
+                console.log('Outbound modules loaded:', data);
                 const moduleContainer = document.getElementById('outboundModuleContainer');
                 moduleContainer.innerHTML = ''; // 清空旧的模块选项
                 
@@ -260,6 +294,13 @@
                     
                     document.getElementById('outboundModuleContainer').classList.remove('d-none');
                     document.getElementById('lenderContainer').classList.remove('d-none'); // 显示出借人输入框
+
+                    // 添加复选框的事件监听器
+                    document.querySelectorAll('#outboundModuleContainer input[type="checkbox"]').forEach(function(checkbox) {
+                        checkbox.addEventListener('change', checkOutboundFormValidity);
+                    });
+
+                    checkOutboundFormValidity();
                 } else {
                     alert("没有可用的模块可供选择。");
                 }
@@ -270,10 +311,11 @@
     // 加载报损模块
     function loadDamageModules(moldSetCode) {
         if (moldSetCode) {
-            // 发起AJAX请求以获取该模具套装的所有模块数据
+            console.log('Loading damage modules for:', moldSetCode);
             fetch(`get-modules/${moldSetCode}/all/`)
             .then(response => response.json())
             .then(data => {
+                console.log('Damage modules loaded:', data);
                 const moduleContainer = document.getElementById('damageModuleContainer');
                 moduleContainer.innerHTML = ''; // 清空旧的模块选项
                 
@@ -301,11 +343,68 @@
                     });
                     
                     document.getElementById('damageModuleContainer').classList.remove('d-none');
+                    
+                    // 添加复选框的事件监听器
+                    document.querySelectorAll('#damageModuleContainer input[type="checkbox"]').forEach(function(checkbox) {
+                        checkbox.addEventListener('change', checkDamageFormValidity);
+                    });
+
+                    checkDamageFormValidity();
                 } else {
                     alert("没有找到相关的模块。");
                 }
             });
         }
     }
+
+    // 检查入库表单的有效性
+    function checkInboundFormValidity() {
+        const moldSetCode = document.getElementById('moldSetCodeInbound').value;
+        const modules = document.querySelectorAll('#inboundModuleContainer input[type="checkbox"]:checked');
+        const saveButton = document.getElementById('inboundSaveButton');
+        
+        console.log('Checking inbound form validity:', {
+            moldSetCodeLength: moldSetCode.length,
+            modulesChecked: modules.length
+        });
+        
+        saveButton.disabled = !(moldSetCode.length === 5 && modules.length > 0);
+    }
+
+    // 检查出库表单的有效性
+    function checkOutboundFormValidity() {
+        const moldSetCode = document.getElementById('moldSetCodeOutbound').value;
+        const modules = document.querySelectorAll('#outboundModuleContainer input[type="checkbox"]:checked');
+        const lender = document.getElementById('lender').value;
+        const saveButton = document.getElementById('outboundSaveButton');
+        
+        console.log('Checking outbound form validity:', {
+            moldSetCodeLength: moldSetCode.length,
+            modulesChecked: modules.length,
+            lenderNotEmpty: lender.trim() !== ''
+        });
+        
+        saveButton.disabled = !(moldSetCode.length === 5 && modules.length > 0 && lender.trim() !== '');
+    }
+
+    // 检查报损表单的有效性
+    function checkDamageFormValidity() {
+        const moldSetCode = document.getElementById('moldSetCodeDamage').value;
+        const modules = document.querySelectorAll('#damageModuleContainer input[type="checkbox"]:checked');
+        const saveButton = document.getElementById('damageSaveButton');
+        
+        console.log('Checking damage form validity:', {
+            moldSetCodeLength: moldSetCode.length,
+            modulesChecked: modules.length
+        });
+        
+        saveButton.disabled = !(moldSetCode.length === 5 && modules.length > 0);
+    }
+
+    // 为每个表单的输入字段添加事件监听
+    document.getElementById('moldSetCodeInbound').addEventListener('input', checkInboundFormValidity);
+    document.getElementById('moldSetCodeOutbound').addEventListener('input', checkOutboundFormValidity);
+    document.getElementById('lender').addEventListener('input', checkOutboundFormValidity);
+    document.getElementById('moldSetCodeDamage').addEventListener('input', checkDamageFormValidity);
 </script>
 {% endblock extra_js %}
