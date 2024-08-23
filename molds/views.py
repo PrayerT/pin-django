@@ -24,16 +24,22 @@ def dashboard_view(request):
     # 获取MoldSet中status为not_enough的name, code, available_sets和warning_threshold
     not_enough_molds = []
     for mold in MoldSet.objects.filter(status='not_enough'):
+        # 获取原始的 missing_partitions 列表
+        raw_missing_partitions = mold.missing_partitions.split(', ')
+        # 将原始的 missing_partitions 转换为可读的标签
+        converted_missing_partitions = convert_location_codes(raw_missing_partitions, mold)
+        
         not_enough_molds.append({
             'name': mold.name,
             'code': mold.code,
             'available_sets': mold.available_sets,
-            'warning_threshold': mold.warning_threshold
+            'warning_threshold': mold.warning_threshold,
+            'missing_partitions': ', '.join(converted_missing_partitions)  # 使用转换后的标签
         })
+        print('Converted missing_partitions:', ', '.join(converted_missing_partitions))
     
     # 获取MoldModule中所有module_status的占比
     moldmodule_status_data = MoldModule.objects.values('module_status').annotate(count=models.Count('module_status'))
-    print("moldmodule_status_data:", moldmodule_status_data)
     
     context = {
         'moldset_status_data': list(moldset_status_data),  # 将QuerySet转换为列表以便JSON序列化
@@ -482,6 +488,45 @@ def generate_location_labels(modules):
         location_labels[module.id] = location_label
 
     return location_labels
+
+def convert_location_codes(missing_partitions, mold_set):
+    # 获取 MoldSet 的分区信息
+    partitions = mold_set.partitions
+
+    # 分区代号和名称的映射，用于非A前缀的模块
+    partition_labels = {
+        'A': ['上外', '上内', '上冲'],
+        'B': '中模',
+        'C': '下冲',
+        'D': '芯棒',
+        'E': '整形'
+    }
+
+    converted_labels = []
+    for location_code in missing_partitions:
+        if len(location_code) >= 2:
+            location_prefix = location_code[0]
+            position_number = ord(location_code[1]) - 64  # 将 'A' 转换为 1, 'B' 转换为 2, 等
+
+            if location_prefix == 'A':
+                # 对于A位置的模块，使用MoldSet的partitions进行特殊逻辑处理
+                if partitions.get('A', 0) == 1:
+                    location_label = '上冲'
+                elif position_number == 1:
+                    location_label = '上外'
+                elif position_number == 2:
+                    location_label = '上内'
+                else:
+                    location_label = f"上冲{position_number}"
+            else:
+                # 对于其他前缀的模块，使用原有的逻辑生成标签
+                location_label = f"{partition_labels.get(location_prefix, '')}{position_number}"
+        else:
+            location_label = "未知位置"
+
+        converted_labels.append(location_label)
+    
+    return converted_labels
 
 def get_location_label(module_id, location_labels):
     return location_labels.get(module_id, "未知位置")

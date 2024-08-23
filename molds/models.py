@@ -40,6 +40,45 @@ class MoldSet(models.Model):
             return min(available_counts)
         return 0
     
+    @property
+    def missing_partitions(self):
+        # 初始化字典，所有位置初始值为 0
+        available_modules = self._initialize_available_modules()
+        
+        print(f"Initial available_modules: {available_modules}")
+
+        # 统计每个分区的可用模块数
+        for module in self.modules.filter(module_status='available'):
+            location_code = module.location_code
+            if location_code in available_modules:
+                available_modules[location_code] += 1
+
+        print(f"Grouped modules by location_code after counting: {available_modules}")
+
+        # 查找低于预警套数的 location_code
+        missing = [
+            location_code for location_code, count in available_modules.items()
+            if count < self.warning_threshold
+        ]
+
+        print(f"Missing partitions (location_codes) with count below threshold ({self.warning_threshold}): {missing}")
+        
+        result = ', '.join(missing) if missing else '无缺失'
+        print(f"Resulting missing_partitions: {result}\n")
+        return result
+
+    def _initialize_available_modules(self):
+        # 初始化字典，包含所有可能的 location_code，初始值为 0
+        available_modules = {}
+        
+        for key, value in self.partitions.items():
+            for i in range(1, value + 1):
+                # 生成完整的 location_code
+                location_code = f"{key}{chr(64+i)}"
+                available_modules[location_code] = 0
+        
+        return available_modules
+    
     def save(self, *args, **kwargs):
         # 先确保 warning_threshold 是整数类型
         if isinstance(self.warning_threshold, str):

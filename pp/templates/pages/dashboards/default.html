@@ -73,6 +73,7 @@
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">编号</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">可用套数</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">预警套数</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">缺失部分</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -80,8 +81,9 @@
                         <tr>
                             <td>{{ mold.name }}</td>
                             <td>{{ mold.code }}</td>
-                            <td>{{ mold.available_sets }}</td>  <!-- 可用套数 -->
-                            <td>{{ mold.warning_threshold }}</td>  <!-- 预警套数 -->
+                            <td>{{ mold.available_sets }}</td>
+                            <td>{{ mold.warning_threshold }}</td>
+                            <td>{{ mold.missing_partitions }}</td>  <!-- 显示缺失部分 -->
                         </tr>
                         {% endfor %}
                     </tbody>
