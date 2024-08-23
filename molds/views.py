@@ -8,6 +8,7 @@ from django.contrib.auth import logout
 from .models import *
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
+from django.core.paginator import Paginator
 
 def default(request):
     context = {
@@ -145,14 +146,26 @@ def check_need_refresh(request, mold_set_id):
     return JsonResponse({'need_refresh': bool_value})
 
 def employee_operations(request):
-    operation_records = OperationRecord.objects.all().order_by('-operation_time')  # 按操作时间降序排列
-    
-    operation_data = []
-    for record in operation_records:
-        # 获取中文操作类型
-        operation_type = record.get_operation_type_display()
+    # 获取所有操作记录，按操作时间降序排列
+    operation_records = OperationRecord.objects.all().order_by('-operation_time')
+    pending_operations = operation_records.filter(status='待确认')  # 仅筛选待确认的操作
 
-        # 转换操作时间为中文习惯的格式
+    # 分页设置，每页25条记录
+    paginator_pending = Paginator(pending_operations, 25)
+    paginator_all = Paginator(operation_records, 25)
+
+    # 获取当前页码
+    page_number_pending = request.GET.get('page_pending', 1)
+    page_number_all = request.GET.get('page_all', 1)
+
+    # 获取指定页的数据
+    pending_operations_page = paginator_pending.get_page(page_number_pending)
+    all_operations_page = paginator_all.get_page(page_number_all)
+
+    # 处理待确认操作数据
+    pending_operation_data = []
+    for record in pending_operations_page:
+        operation_type = record.get_operation_type_display()
         operation_time = record.operation_time.strftime('%Y年%m月%d日 %I:%M %p')
 
         if record.operation_type == 'outbound':
@@ -160,9 +173,9 @@ def employee_operations(request):
                 waiting_time = record.confirmed_outbound_time - record.operation_time
             else:
                 waiting_time = timezone.now() - record.operation_time
-            
-            waiting_hours = round(waiting_time.total_seconds() / 3600, 1)  # 保留一位小数
-            waiting_hours_str = f"{waiting_hours} 小时"  # 添加单位
+
+            waiting_hours = round(waiting_time.total_seconds() / 3600, 1)
+            waiting_hours_str = f"{waiting_hours} 小时"
             lender = record.lender
             status = record.status
             confirmed_outbound_time = record.confirmed_outbound_time.strftime('%Y年%m月%d日 %I:%M %p') if record.confirmed_outbound_time else '--'
@@ -172,9 +185,45 @@ def employee_operations(request):
             lender = '--'
             status = '--'
             confirmed_outbound_time = '--'
-            show_confirm_button = False  # 仅当操作类型为outbound时才可能显示确认按钮
+            show_confirm_button = False
 
-        operation_data.append({
+        pending_operation_data.append({
+            'record': record,
+            'operation_time': operation_time,
+            'operation_type': operation_type,
+            'waiting_hours': waiting_hours_str,
+            'lender': lender,
+            'status': status,
+            'confirmed_outbound_time': confirmed_outbound_time,
+            'show_confirm_button': show_confirm_button
+        })
+
+    # 处理所有操作数据
+    all_operation_data = []
+    for record in all_operations_page:
+        operation_type = record.get_operation_type_display()
+        operation_time = record.operation_time.strftime('%Y年%m月%d日 %I:%M %p')
+
+        if record.operation_type == 'outbound':
+            if record.confirmed_outbound_time:
+                waiting_time = record.confirmed_outbound_time - record.operation_time
+            else:
+                waiting_time = timezone.now() - record.operation_time
+
+            waiting_hours = round(waiting_time.total_seconds() / 3600, 1)
+            waiting_hours_str = f"{waiting_hours} 小时"
+            lender = record.lender
+            status = record.status
+            confirmed_outbound_time = record.confirmed_outbound_time.strftime('%Y年%m月%d日 %I:%M %p') if record.confirmed_outbound_time else '--'
+            show_confirm_button = record.status == '待确认'
+        else:
+            waiting_hours_str = '--'
+            lender = '--'
+            status = '--'
+            confirmed_outbound_time = '--'
+            show_confirm_button = False
+
+        all_operation_data.append({
             'record': record,
             'operation_time': operation_time,
             'operation_type': operation_type,
@@ -186,7 +235,10 @@ def employee_operations(request):
         })
 
     context = {
-        'operation_data': operation_data,
+        'pending_operation_data': pending_operation_data,
+        'all_operation_data': all_operation_data,
+        'pending_operations_page': pending_operations_page,
+        'all_operations_page': all_operations_page,
     }
     return render(request, 'molds/employee_operations.html', context)
 
@@ -255,7 +307,7 @@ def outbound_operation(request):
 def get_inbound_modules(request, mold_set_code):
     try:
         mold_set = MoldSet.objects.get(code=mold_set_code)
-        modules = MoldModule.objects.filter(mold_set=mold_set).exclude(module_status='available').order_by('unique_code')
+        modules = MoldModule.objects.filter(mold_set=mold_set).exclude(module_status__in=['available', 'pending']).order_by('unique_code')
 
         # 生成位置标签
         location_labels = generate_location_labels(modules)
@@ -307,6 +359,31 @@ def confirm_outbound(request, operation_id):
         # 更新操作记录的状态和确认出库时间
         operation_record.status = '已出库'
         operation_record.confirmed_outbound_time = timezone.now()
+        operation_record.save()
+
+    mold_set.need_refresh = True
+    mold_set.save()
+
+    return redirect('employee_operations')
+
+@login_required
+def cancel_outbound(request, operation_id):
+    operation_record = get_object_or_404(OperationRecord, id=operation_id)
+    mold_set = operation_record.mold
+
+    if operation_record.status == '待确认':
+        # 更新所有相关模块的状态为 'available'
+        mold_modules = operation_record.mold_modules.all()
+        for module in mold_modules:
+            module.module_status = 'available'
+            module.confirmed_outbound_time = None
+            module.outbound_time = None
+            module.lender = None
+            module.save()
+
+        # 更新操作记录的状态为 '已取消'
+        operation_record.status = '已取消'
+        operation_record.confirmed_outbound_time = None
         operation_record.save()
 
     mold_set.need_refresh = True

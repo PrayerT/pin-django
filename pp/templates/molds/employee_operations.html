@@ -136,50 +136,142 @@
     </div>
 </div>
 
-<!-- 操作记录表格 -->
-<div class="container mt-4">
-    <table class="table table-striped">
-        <thead>
-            <tr>
-                <th scope="col">序号</th>
-                <th scope="col">时间</th>
-                <th scope="col">操作</th>
-                <th scope="col">模具编号</th>
-                <th scope="col">模块编号</th>
-                <th scope="col">出借人</th>
-                <th scope="col">状态</th>
-                <th scope="col">确认出库时间</th>
-                <th scope="col">等待出库时间</th>
-                <th scope="col">操作</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for item in operation_data %}
-            <tr>
-                <td>{{ forloop.counter }}</td>
-                <td>{{ item.operation_time }}</td>
-                <td>{{ item.operation_type }}</td>
-                <td>{{ item.record.mold.code }}</td>
-                <td>
-                    {% for module in item.record.mold_modules.all %}
-                        <div>{{ module.unique_code }}</div>
-                    {% endfor %}
-                </td>
-                <td>{{ item.lender }}</td>
-                <td>{{ item.status }}</td>
-                <td>{{ item.confirmed_outbound_time }}</td>
-                <td>{{ item.waiting_hours }}</td>
-                <td>
-                    {% if item.show_confirm_button %}
+{% if pending_operation_data %}
+<div class="card mb-4">
+    <div class="card-header">
+        待确认操作
+    </div>
+    <div class="card-body">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th scope="col">序号</th>
+                    <th scope="col">时间</th>
+                    <th scope="col">操作</th>
+                    <th scope="col">模具编号</th>
+                    <th scope="col">模块编号</th>
+                    <th scope="col">出借人</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">确认出库时间</th>
+                    <th scope="col">等待出库时间</th>
+                    <th scope="col">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in pending_operation_data %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ item.operation_time }}</td>
+                    <td>{{ item.operation_type }}</td>
+                    <td>{{ item.record.mold.code }}</td>
+                    <td>
+                        {% for module in item.record.mold_modules.all %}
+                            <div>{{ module.unique_code }}</div>
+                        {% endfor %}
+                    </td>
+                    <td>{{ item.lender }}</td>
+                    <td>{{ item.status }}</td>
+                    <td>{{ item.confirmed_outbound_time }}</td>
+                    <td>{{ item.waiting_hours }}</td>
+                    <td>
                         <a href="{% url 'confirm_outbound' item.record.id %}" class="btn btn-success btn-sm">确认</a>
-                    {% else %}
-                        --
-                    {% endif %}
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>    
+                        <a href="{% url 'cancel_outbound' item.record.id %}" class="btn btn-danger btn-sm ms-2">取消</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <!-- 分页控件 -->
+        <nav aria-label="Pending operations pagination">
+            <ul class="pagination justify-content-center">
+                {% if pending_operations_page.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page_pending={{ pending_operations_page.previous_page_number }}&page_all={{ all_operations_page.number }}" aria-label="Previous">
+                        <span aria-hidden="true">&laquo;</span>
+                    </a>
+                </li>
+                {% endif %}
+                <li class="page-item">
+                    <span class="page-link">{{ pending_operations_page.number }} / {{ pending_operations_page.paginator.num_pages }}</span>
+                </li>
+                {% if pending_operations_page.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page_pending={{ pending_operations_page.next_page_number }}&page_all={{ all_operations_page.number }}" aria-label="Next">
+                        <span aria-hidden="true">&raquo;</span>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+</div>
+{% endif %}
+
+<!-- 操作记录表格 -->
+<div class="card">
+    <div class="card-header">
+        所有操作记录
+    </div>
+    <div class="card-body">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th scope="col">序号</th>
+                    <th scope="col">时间</th>
+                    <th scope="col">操作</th>
+                    <th scope="col">模具编号</th>
+                    <th scope="col">模块编号</th>
+                    <th scope="col">出借人</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">确认出库时间</th>
+                    <th scope="col">等待出库时间</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in all_operation_data %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ item.operation_time }}</td>
+                    <td>{{ item.operation_type }}</td>
+                    <td>{{ item.record.mold.code }}</td>
+                    <td>
+                        {% for module in item.record.mold_modules.all %}
+                            <div>{{ module.unique_code }}</div>
+                        {% endfor %}
+                    </td>
+                    <td>{{ item.lender }}</td>
+                    <td>{{ item.status }}</td>
+                    <td>{{ item.confirmed_outbound_time }}</td>
+                    <td>{{ item.waiting_hours }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <!-- 分页控件 -->
+        <nav aria-label="All operations pagination">
+            <ul class="pagination justify-content-center">
+                {% if all_operations_page.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page_pending={{ pending_operations_page.number }}&page_all={{ all_operations_page.previous_page_number }}" aria-label="Previous">
+                        <span aria-hidden="true">&laquo;</span>
+                    </a>
+                </li>
+                {% endif %}
+                <li class="page-item">
+                    <span class="page-link">{{ all_operations_page.number }} / {{ all_operations_page.paginator.num_pages }}</span>
+                </li>
+                {% if all_operations_page.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page_pending={{ pending_operations_page.number }}&page_all={{ all_operations_page.next_page_number }}" aria-label="Next">
+                        <span aria-hidden="true">&raquo;</span>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
 </div>
 {% endblock content %}
 {% block extra_js %}

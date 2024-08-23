@@ -15,6 +15,7 @@ urlpatterns = [
     path('inbound-operation/', views.inbound_operation, name='inbound_operation'),
     path('outbound-operation/', views.outbound_operation, name='outbound_operation'),
     path('confirm-outbound/<int:operation_id>/', views.confirm_outbound, name='confirm_outbound'),
+    path('cancel-outbound/<int:operation_id>/', views.cancel_outbound, name='cancel_outbound'),
     path('damage-report-operation/', views.damage_report_operation, name='damage_report_operation'),
     path('employee-operations/get-modules/<str:mold_set_code>/all/', views.get_damage_modules, name='get_damage_modules'),
     path('employee-operations/get-inbound-modules/<str:mold_set_code>/', views.get_inbound_modules, name='get_inbound_modules'),
