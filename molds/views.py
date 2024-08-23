@@ -67,16 +67,16 @@ def create_moldset(request):
             partitions=partitions,
         )
         
-        # 根据 partitions 生成 MoldModule
-        for location_code, quantity in partitions.items():
-            for i in range(1, quantity + 1):
-                unique_code = f"{moldset.code}-{location_code}{chr(64+i)}"
-                MoldModule.objects.create(
-                    mold_set=moldset,
-                    location_code=location_code,
-                    unique_code=unique_code,
-                    module_status='available'
-                )
+        # # 根据 partitions 生成 MoldModule
+        # for location_code, quantity in partitions.items():
+        #     for i in range(1, quantity + 1):
+        #         unique_code = f"{moldset.code}-{location_code}{chr(64+i)}"
+        #         MoldModule.objects.create(
+        #             mold_set=moldset,
+        #             location_code=location_code,
+        #             unique_code=unique_code,
+        #             module_status='available'
+        #         )
 
         return redirect('mold_management')
 
