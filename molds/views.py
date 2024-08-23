@@ -85,27 +85,16 @@ def view_module(request, module_code):
     mold_set = get_object_or_404(MoldSet, code=module_code)
     modules = MoldModule.objects.filter(mold_set=mold_set)
 
+    # 生成位置标签
+    location_labels = generate_location_labels(modules)
+
     # 获取最新的操作记录的时间戳，并格式化为字符串
     latest_operation = OperationRecord.objects.filter(mold=mold_set).order_by('-operation_time').first()
     latest_operation_time = latest_operation.operation_time.strftime('%Y-%m-%d %H:%M:%S') if latest_operation else None
-    
-    # 分区代号和名称的映射
-    partition_labels = {
-        'A': '上冲',
-        'B': '中模',
-        'C': '下冲',
-        'D': '芯棒',
-        'E': '整形'
-    }
 
     module_list = []
     for module in modules:
-        if len(module.location_code) >= 2:
-            location_prefix = module.location_code[0]  # 获取位置代号的前缀，如 'A', 'B', 等
-            position_number = ord(module.location_code[1]) - 64  # 将 'A' 转换为 1, 'B' 转换为 2, 等
-            location_label = f"{partition_labels.get(location_prefix, '')}{position_number}"
-        else:
-            location_label = "未知位置"  # 或者使用其他默认值
+        location_label = get_location_label(module.id, location_labels)
 
         # 计算待出库时长，以小时为单位，保留1位小数
         if module.outbound_time:
@@ -134,7 +123,7 @@ def view_module(request, module_code):
         for i in range(1, value + 1):
             # 生成完整的 location_code 和标签
             location_code = f"{key}{chr(64+i)}"
-            label = f"{partition_labels[key]}{i}"
+            label = get_location_label(location_code, location_labels)
             location_options.append((location_code, label))
 
     context = {
@@ -268,25 +257,14 @@ def get_inbound_modules(request, mold_set_code):
         mold_set = MoldSet.objects.get(code=mold_set_code)
         modules = MoldModule.objects.filter(mold_set=mold_set).exclude(module_status='available').order_by('unique_code')
 
-        # 分区代号和名称的映射
-        partition_labels = {
-            'A': '上冲',
-            'B': '中模',
-            'C': '下冲',
-            'D': '芯棒',
-            'E': '整形'
-        }
+        # 生成位置标签
+        location_labels = generate_location_labels(modules)
 
         module_data = []
         for module in modules:
-            if len(module.location_code) >= 2:
-                location_prefix = module.location_code[0]  # 获取位置代号的前缀，如 'A', 'B', 等
-                position_number = ord(module.location_code[1]) - 64  # 将 'A' 转换为 1, 'B' 转换为 2, 等
-                location_label = f"{partition_labels.get(location_prefix, '')}{position_number}"
-                formatted_unique_code = f"{location_label}: {module.unique_code}"
-                module_data.append({'id': module.id, 'unique_code': formatted_unique_code})
-            else:
-                module_data.append({'id': module.id, 'unique_code': f"未知位置: {module.unique_code}"})
+            location_label = location_labels.get(module.id, "未知位置")
+            formatted_unique_code = f"{location_label}: {module.unique_code}"
+            module_data.append({'id': module.id, 'unique_code': formatted_unique_code})
 
         return JsonResponse({'modules': module_data})
     except MoldSet.DoesNotExist:
@@ -298,25 +276,14 @@ def get_outbound_modules(request, mold_set_code):
         mold_set = MoldSet.objects.get(code=mold_set_code)
         modules = MoldModule.objects.filter(mold_set=mold_set, module_status='available').order_by('unique_code')
 
-        # 分区代号和名称的映射
-        partition_labels = {
-            'A': '上冲',
-            'B': '中模',
-            'C': '下冲',
-            'D': '芯棒',
-            'E': '整形'
-        }
+        # 生成位置标签
+        location_labels = generate_location_labels(modules)
 
         module_data = []
         for module in modules:
-            if len(module.location_code) >= 2:
-                location_prefix = module.location_code[0]  # 获取位置代号的前缀，如 'A', 'B', 等
-                position_number = ord(module.location_code[1]) - 64  # 将 'A' 转换为 1, 'B' 转换为 2, 等
-                location_label = f"{partition_labels.get(location_prefix, '')}{position_number}"
-                formatted_unique_code = f"{location_label}: {module.unique_code}"
-                module_data.append({'id': module.id, 'unique_code': formatted_unique_code})
-            else:
-                module_data.append({'id': module.id, 'unique_code': f"未知位置: {module.unique_code}"})
+            location_label = location_labels.get(module.id, "未知位置")
+            formatted_unique_code = f"{location_label}: {module.unique_code}"
+            module_data.append({'id': module.id, 'unique_code': formatted_unique_code})
 
         return JsonResponse({'modules': module_data})
     except MoldSet.DoesNotExist:
@@ -380,30 +347,67 @@ def get_damage_modules(request, mold_set_code):
         mold_set = MoldSet.objects.get(code=mold_set_code)
         modules = MoldModule.objects.filter(mold_set=mold_set).order_by('unique_code')
 
-        # 分区代号和名称的映射
-        partition_labels = {
-            'A': '上冲',
-            'B': '中模',
-            'C': '下冲',
-            'D': '芯棒',
-            'E': '整形'
-        }
+        # 生成位置标签
+        location_labels = generate_location_labels(modules)
 
         module_data = []
         for module in modules:
-            if len(module.location_code) >= 2:
-                location_prefix = module.location_code[0]  # 获取位置代号的前缀，如 'A', 'B', 等
-                position_number = ord(module.location_code[1]) - 64  # 将 'A' 转换为 1, 'B' 转换为 2, 等
-                location_label = f"{partition_labels.get(location_prefix, '')}{position_number}"
-                formatted_unique_code = f"{location_label}: {module.unique_code}"
-                module_data.append({'id': module.id, 'unique_code': formatted_unique_code})
-            else:
-                module_data.append({'id': module.id, 'unique_code': f"未知位置: {module.unique_code}"})
+            location_label = location_labels.get(module.id, "未知位置")
+            formatted_unique_code = f"{location_label}: {module.unique_code}"
+            module_data.append({'id': module.id, 'unique_code': formatted_unique_code})
 
         return JsonResponse({'modules': module_data})
     except MoldSet.DoesNotExist:
         return JsonResponse({'modules': []})
+    
+def generate_location_labels(modules):
+    # 获取第一个模块所属的 MoldSet
+    if not modules:
+        return {}
 
+    mold_set = modules[0].mold_set  # 假设所有模块都属于同一个 MoldSet
+
+    # 获取 MoldSet 的分区信息
+    partitions = mold_set.partitions
+
+    # 分区代号和名称的映射，用于非A前缀的模块
+    partition_labels = {
+        'A': ['上外', '上内', '上冲'],
+        'B': '中模',
+        'C': '下冲',
+        'D': '芯棒',
+        'E': '整形'
+    }
+
+    location_labels = {}
+    for module in modules:
+        location_code = module.location_code
+        if len(location_code) >= 2:
+            location_prefix = location_code[0]
+            position_number = ord(location_code[1]) - 64  # 将 'A' 转换为 1, 'B' 转换为 2, 等
+
+            if location_prefix == 'A':
+                # 对于A位置的模块，使用MoldSet的partitions进行特殊逻辑处理
+                if partitions.get('A', 0) == 1:
+                    location_label = '上冲'
+                elif position_number == 1:
+                    location_label = '上外'
+                elif position_number == 2:
+                    location_label = '上内'
+                else:
+                    location_label = f"上冲{position_number}"
+            else:
+                # 对于其他前缀的模块，使用原有的逻辑生成标签
+                location_label = f"{partition_labels.get(location_prefix, '')}{position_number}"
+        else:
+            location_label = "未知位置"
+        
+        location_labels[module.id] = location_label
+
+    return location_labels
+
+def get_location_label(module_id, location_labels):
+    return location_labels.get(module_id, "未知位置")
 
 # Authentication -> Register
 def basic_register(request):
