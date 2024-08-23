@@ -49,7 +49,7 @@ class MoldSet(models.Model):
         super().save(*args, **kwargs)
 
         # 保存后再访问与其相关的字段，如 modules
-        if self.available_sets <= self.warning_threshold:
+        if self.available_sets < self.warning_threshold:
             self.status = 'not_enough'
         else:
             self.status = 'enough'
