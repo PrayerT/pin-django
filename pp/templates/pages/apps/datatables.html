@@ -128,15 +128,15 @@
                                     {% for partition, quantity in moldset.partitions.items %}
                                         {% if quantity > 0 %}
                                             {% if partition|slice:":1" == "A" %}
-                                                <div>上冲：共{{ quantity }}个</div>
+                                                <div>上冲：共{{ quantity }}类</div>
                                             {% elif partition|slice:":1" == "B" %}
-                                                <div>中模：共{{ quantity }}个</div>
+                                                <div>中模：共{{ quantity }}类</div>
                                             {% elif partition|slice:":1" == "C" %}
-                                                <div>下冲：共{{ quantity }}个</div>
+                                                <div>下冲：共{{ quantity }}类</div>
                                             {% elif partition|slice:":1" == "D" %}
-                                                <div>芯棒：共{{ quantity }}个</div>
+                                                <div>芯棒：共{{ quantity }}类</div>
                                             {% elif partition|slice:":1" == "E" %}
-                                                <div>整形：共{{ quantity }}个</div>
+                                                <div>整形：共{{ quantity }}类</div>
                                             {% endif %}
                                         {% endif %}
                                     {% endfor %}
