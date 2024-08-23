@@ -266,7 +266,7 @@ def outbound_operation(request):
 def get_inbound_modules(request, mold_set_code):
     try:
         mold_set = MoldSet.objects.get(code=mold_set_code)
-        modules = MoldModule.objects.filter(mold_set=mold_set).exclude(module_status='available')
+        modules = MoldModule.objects.filter(mold_set=mold_set).exclude(module_status='available').order_by('unique_code')
 
         # 分区代号和名称的映射
         partition_labels = {
@@ -296,7 +296,7 @@ def get_inbound_modules(request, mold_set_code):
 def get_outbound_modules(request, mold_set_code):
     try:
         mold_set = MoldSet.objects.get(code=mold_set_code)
-        modules = MoldModule.objects.filter(mold_set=mold_set, module_status='available')
+        modules = MoldModule.objects.filter(mold_set=mold_set, module_status='available').order_by('unique_code')
 
         # 分区代号和名称的映射
         partition_labels = {
@@ -378,7 +378,7 @@ def damage_report_operation(request):
 def get_damage_modules(request, mold_set_code):
     try:
         mold_set = MoldSet.objects.get(code=mold_set_code)
-        modules = MoldModule.objects.filter(mold_set=mold_set)
+        modules = MoldModule.objects.filter(mold_set=mold_set).order_by('unique_code')
 
         # 分区代号和名称的映射
         partition_labels = {
