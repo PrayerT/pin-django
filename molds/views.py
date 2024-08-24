@@ -9,6 +9,8 @@ from .models import *
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.core.paginator import Paginator
+from django.db.models import Max
+from django.views.decorators.http import require_POST
 
 def default(request):
     context = {
@@ -152,27 +154,106 @@ def check_need_refresh(request, mold_set_id):
     return JsonResponse({'need_refresh': bool_value})
 
 def employee_operations(request):
+    def format_unique_code(module):
+        # 拆分 unique_code 以获取 mold_set_code, location_code, 和序号
+        parts = module.unique_code.split('-')
+        mold_set_code = parts[0]
+        location_code = parts[1]
+        sequence_number = parts[2]
+
+        # 获取 MoldSet 的 partitions 信息
+        mold_set = module.mold_set
+        partitions = mold_set.partitions
+
+        # 定义位置标签
+        partition_labels = {
+            'A': ['上外', '上内', '上冲'],
+            'B': '中模',
+            'C': '下冲',
+            'D': '芯棒',
+            'E': '整形'
+        }
+
+        # 确定 location_label
+        location_prefix = location_code[0]  # 如 'A', 'B', 'C' 等
+        position_number = ord(location_code[1]) - 64  # 将 'A' 转换为 1, 'B' 转换为 2, 等
+
+        if location_prefix == 'A':
+            # 对于A位置的模块，使用 MoldSet 的 partitions 进行特殊逻辑处理
+            if partitions.get('A', 0) == 1:
+                location_label = '上冲'
+            elif position_number == 1:
+                location_label = '上外'
+            elif position_number == 2:
+                location_label = '上内'
+            else:
+                location_label = f"上冲{position_number}"
+        else:
+            # 对于其他前缀的模块，使用原有的逻辑生成标签
+            location_label = f"{partition_labels.get(location_prefix, '')}{position_number}"
+
+        # 生成格式化后的 unique_code
+        formatted_unique_code = f"{location_label}: {module.unique_code}"
+        return formatted_unique_code
+
     # 获取所有操作记录，按操作时间降序排列
     operation_records = OperationRecord.objects.all().order_by('-operation_time')
     pending_operations = operation_records.filter(status='待确认')  # 仅筛选待确认的操作
 
+    # 获取所有状态为 'damaged' 的模块
+    damaged_modules = MoldModule.objects.filter(module_status='damaged')
+
+    # 创建一个字典来存储每个损坏模块的最新操作记录时间
+    module_latest_operation_time = {}
+    for module in damaged_modules:
+        # 查找与该模块相关的最新报损操作
+        latest_operation_time = OperationRecord.objects.filter(
+            mold_modules=module,
+            operation_type='damage_report'
+        ).aggregate(latest_time=Max('operation_time'))['latest_time']
+        
+        if latest_operation_time:
+            module_latest_operation_time[module.id] = latest_operation_time
+
+    # 创建报损操作数据
+    damage_operation_data = []
+    for module in damaged_modules:
+        operation_time = module_latest_operation_time.get(module.id, '--')
+        mold_code = module.mold_set.code
+        formatted_unique_code = format_unique_code(module)  # 使用格式化后的 unique_code
+        total_press_count = sum(module.press_counts)  # 计算压制次数的总和
+
+        damage_operation_data.append({
+            'operation_time': operation_time.strftime('%Y年%m月%d日 %I:%M %p') if operation_time != '--' else '--',
+            'mold_code': mold_code,
+            'module_unique_code': formatted_unique_code,  # 更新为格式化后的 unique_code
+            'total_press_count': total_press_count,
+        })
+
     # 分页设置，每页25条记录
     paginator_pending = Paginator(pending_operations, 25)
     paginator_all = Paginator(operation_records, 25)
+    paginator_damage = Paginator(damage_operation_data, 25)  # 添加报损操作的分页
 
     # 获取当前页码
     page_number_pending = request.GET.get('page_pending', 1)
     page_number_all = request.GET.get('page_all', 1)
+    page_number_damage = request.GET.get('page_damage', 1)  # 获取报损操作的当前页码
 
     # 获取指定页的数据
     pending_operations_page = paginator_pending.get_page(page_number_pending)
     all_operations_page = paginator_all.get_page(page_number_all)
+    damage_operations_page = paginator_damage.get_page(page_number_damage)  # 获取报损操作的指定页数据
 
     # 处理待确认操作数据
     pending_operation_data = []
     for record in pending_operations_page:
         operation_type = record.get_operation_type_display()
         operation_time = record.operation_time.strftime('%Y年%m月%d日 %I:%M %p')
+
+        module_unique_codes = [
+            format_unique_code(module) for module in record.mold_modules.all()
+        ]  # 格式化模块的 unique_code
 
         if record.operation_type == 'outbound':
             if record.confirmed_outbound_time:
@@ -197,6 +278,7 @@ def employee_operations(request):
             'record': record,
             'operation_time': operation_time,
             'operation_type': operation_type,
+            'module_unique_codes': module_unique_codes,  # 更新为格式化后的 unique_code 列表
             'waiting_hours': waiting_hours_str,
             'lender': lender,
             'status': status,
@@ -209,6 +291,10 @@ def employee_operations(request):
     for record in all_operations_page:
         operation_type = record.get_operation_type_display()
         operation_time = record.operation_time.strftime('%Y年%m月%d日 %I:%M %p')
+
+        module_unique_codes = [
+            format_unique_code(module) for module in record.mold_modules.all()
+        ]  # 格式化模块的 unique_code
 
         if record.operation_type == 'outbound':
             if record.confirmed_outbound_time:
@@ -233,6 +319,7 @@ def employee_operations(request):
             'record': record,
             'operation_time': operation_time,
             'operation_type': operation_type,
+            'module_unique_codes': module_unique_codes,  # 更新为格式化后的 unique_code 列表
             'waiting_hours': waiting_hours_str,
             'lender': lender,
             'status': status,
@@ -243,8 +330,10 @@ def employee_operations(request):
     context = {
         'pending_operation_data': pending_operation_data,
         'all_operation_data': all_operation_data,
+        'damage_operation_data': damage_operation_data,  # 添加报损操作数据到上下文
         'pending_operations_page': pending_operations_page,
         'all_operations_page': all_operations_page,
+        'damage_operations_page': damage_operations_page,  # 添加报损操作分页到上下文
     }
     return render(request, 'molds/employee_operations.html', context)
 
@@ -253,6 +342,7 @@ def inbound_operation(request):
     if request.method == 'POST':
         mold_set_code = request.POST['mold_set_code']
         module_ids = request.POST.getlist('modules')
+        press_count = int(request.POST['press_count'])
         
         mold_set = MoldSet.objects.get(code=mold_set_code)
         modules = MoldModule.objects.filter(id__in=module_ids)
@@ -270,6 +360,7 @@ def inbound_operation(request):
         for module in modules:
             module.module_status = 'available'
             module.inbound_time = timezone.now()
+            module.press_counts.append(press_count)
             module.save()
 
         mold_set.need_refresh = True
@@ -402,6 +493,7 @@ def damage_report_operation(request):
     if request.method == 'POST':
         mold_set_code = request.POST['mold_set_code']
         module_ids = request.POST.getlist('modules')
+        press_count = int(request.POST['press_count'])
         
         mold_set = MoldSet.objects.get(code=mold_set_code)
         modules = MoldModule.objects.filter(id__in=module_ids)
@@ -416,7 +508,10 @@ def damage_report_operation(request):
         operation_record.mold_modules.set(modules)  # 设置关联的多个模块
         
         # 更新模块状态为 'damaged'
-        modules.update(module_status='damaged')
+        for module in modules:
+            module.module_status = 'damaged'
+            module.press_counts.append(press_count)  # 记录压制数量
+            module.save()
         
         # 更新 mold_set 的 need_refresh 属性为 True
         mold_set.need_refresh = True
@@ -443,6 +538,30 @@ def get_damage_modules(request, mold_set_code):
     except MoldSet.DoesNotExist:
         return JsonResponse({'modules': []})
     
+@require_POST
+@login_required
+def repair_inbound(request, module_unique_code):
+    module = get_object_or_404(MoldModule, unique_code=module_unique_code)
+    
+    # 更新模块状态为 'available'，并清空压制次数
+    module.module_status = 'available'
+    module.press_counts = []
+    module.save()
+
+    # 创建修补入库的操作记录
+    operation_record = OperationRecord.objects.create(
+        operation_type='repair_inbound',  # 使用合适的操作类型
+        operator=request.user,
+        mold=module.mold_set,
+        status='已修补入库',
+        operation_time=timezone.now(),
+    )
+    
+    # 关联当前模块到操作记录的 mold_modules 字段
+    operation_record.mold_modules.set([module])
+
+    return JsonResponse({'status': 'success'})
+
 def generate_location_labels(modules):
     # 获取第一个模块所属的 MoldSet
     if not modules:

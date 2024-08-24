@@ -1,6 +1,5 @@
 from django.db import models
 from django.contrib.auth.models import User
-from django.contrib.postgres.fields import ArrayField
 
 # 模具套装模型
 class MoldSet(models.Model):
@@ -105,6 +104,7 @@ class MoldModule(models.Model):
     lender = models.CharField(max_length=100, null=True, blank=True, verbose_name="出借人")
     module_status = models.CharField(max_length=50, choices=[('available', '可用'), ('pending', '待出库'), ('outbound', '已出库'), ('damaged', '损坏')], verbose_name="模块状态")
     mold_set = models.ForeignKey(MoldSet, on_delete=models.CASCADE, related_name='modules', verbose_name="所属模具套装")
+    press_counts = models.JSONField(default=list, verbose_name="压制数量")
 
     def __str__(self):
         return self.unique_code
@@ -112,7 +112,7 @@ class MoldModule(models.Model):
 # 操作记录模型
 class OperationRecord(models.Model):
     operation_time = models.DateTimeField(auto_now_add=True, verbose_name="操作时间")
-    operation_type = models.CharField(max_length=50, choices=[('outbound', '出库'), ('inbound', '入库'), ('damage_report', '报损')], verbose_name="操作名")
+    operation_type = models.CharField(max_length=50, choices=[('outbound', '出库'), ('inbound', '入库'), ('damage_report', '报损'), ('repair_inbound', '修补入库')], verbose_name="操作名")
     operator = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, verbose_name="操作员工")
     mold = models.ForeignKey(MoldSet, on_delete=models.CASCADE, verbose_name="操作模具")
     mold_modules = models.ManyToManyField(MoldModule, verbose_name="操作模块")

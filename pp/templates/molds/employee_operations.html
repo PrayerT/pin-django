@@ -48,6 +48,12 @@
                         </div>
                     </div>
 
+                    <!-- 压制数量 -->
+                    <div class="mb-3 d-none" id="inboundPressCountContainer">
+                        <label for="inboundPressCount" class="form-label">本次压制数量</label>
+                        <input type="number" class="form-control" id="inboundPressCount" name="press_count" placeholder="请输入压制数量" min="0" required>
+                    </div>
+
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
                         <button type="submit" class="btn btn-primary" disabled id="inboundSaveButton">保存</button>
@@ -126,6 +132,12 @@
                         </div>
                     </div>
 
+                    <!-- 压制数量 -->
+                    <div class="mb-3 d-none" id="damagePressCountContainer">
+                        <label for="damagePressCount" class="form-label">本次压制数量</label>
+                        <input type="number" class="form-control" id="damagePressCount" name="press_count" placeholder="请输入压制数量" min="0" required>
+                    </div>
+
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
                         <button type="submit" class="btn btn-danger" disabled id="damageSaveButton">报损</button>
@@ -165,8 +177,8 @@
                     <td>{{ item.operation_type }}</td>
                     <td>{{ item.record.mold.code }}</td>
                     <td>
-                        {% for module in item.record.mold_modules.all %}
-                            <div>{{ module.unique_code }}</div>
+                        {% for module_code in item.module_unique_codes %}
+                            <div>{{ module_code }}</div>
                         {% endfor %}
                     </td>
                     <td>{{ item.lender }}</td>
@@ -208,6 +220,43 @@
 </div>
 {% endif %}
 
+{% if damage_operation_data %}
+<!-- 报损记录表格 -->
+<div class="card my-4">
+    <div class="card-header">
+        报损记录
+    </div>
+    <div class="card-body">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th scope="col">序号</th>
+                    <th scope="col">时间</th>
+                    <th scope="col">模具代号</th>
+                    <th scope="col">模块</th>
+                    <th scope="col">压制次数</th>
+                    <th scope="col">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in damage_operation_data %}
+                <tr id="module-row-{{ item.module_unique_code }}">
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ item.operation_time }}</td>
+                    <td>{{ item.mold_code }}</td>
+                    <td>{{ item.module_unique_code }}</td>
+                    <td>{{ item.total_press_count }}</td>
+                    <td>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="repairInbound('{{ item.module_unique_code }}')">修补入库</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
 <!-- 操作记录表格 -->
 <div class="card">
     <div class="card-header">
@@ -236,8 +285,8 @@
                     <td>{{ item.operation_type }}</td>
                     <td>{{ item.record.mold.code }}</td>
                     <td>
-                        {% for module in item.record.mold_modules.all %}
-                            <div>{{ module.unique_code }}</div>
+                        {% for module_code in item.module_unique_codes %}
+                            <div>{{ module_code }}</div>
                         {% endfor %}
                     </td>
                     <td>{{ item.lender }}</td>
@@ -272,14 +321,14 @@
             </ul>
         </nav>
     </div>
-</div>
-{% endblock content %}
+</div>{% endblock content %}
 {% block extra_js %}
 <script>
+    code_length = 5;
     // 监听输入框字符数变化，达到5位时触发筛选逻辑
     document.getElementById('moldSetCodeInbound').addEventListener('input', function() {
         console.log('Inbound input:', this.value);
-        if (this.value.length === 5) {
+        if (this.value.length === code_length) {
             loadInboundModules(this.value);
         }
         checkInboundFormValidity();
@@ -287,7 +336,7 @@
 
     document.getElementById('moldSetCodeOutbound').addEventListener('input', function() {
         console.log('Outbound input:', this.value);
-        if (this.value.length === 5) {
+        if (this.value.length === code_length) {
             loadOutboundModules(this.value);
         }
         checkOutboundFormValidity();
@@ -295,13 +344,13 @@
 
     document.getElementById('moldSetCodeDamage').addEventListener('input', function() {
         console.log('Damage input:', this.value);
-        if (this.value.length === 5) {
+        if (this.value.length === code_length) {
             loadDamageModules(this.value);
         }
         checkDamageFormValidity();
     });
 
-    // 加载入库模块
+    // 修改加载入库模块的逻辑
     function loadInboundModules(moldSetCode) {
         if (moldSetCode) {
             console.log('Loading inbound modules for:', moldSetCode);
@@ -321,22 +370,23 @@
                         checkbox.name = 'modules';
                         checkbox.id = `inbound-module-${module.id}`;
                         checkbox.classList.add('form-check-input');
-        
+
                         const label = document.createElement('label');
                         label.htmlFor = `inbound-module-${module.id}`;
                         label.classList.add('form-check-label');
                         label.textContent = module.unique_code;
-        
+
                         const div = document.createElement('div');
                         div.classList.add('form-check', 'me-3');
                         div.appendChild(checkbox);
                         div.appendChild(label);
-        
+
                         moduleContainer.appendChild(div);
                     });
                     
                     document.getElementById('inboundModuleContainer').classList.remove('d-none');
-                    
+                    document.getElementById('inboundPressCountContainer').classList.remove('d-none'); // 显示压制数量输入框
+
                     // 添加复选框的事件监听器
                     document.querySelectorAll('#inboundModuleContainer input[type="checkbox"]').forEach(function(checkbox) {
                         checkbox.addEventListener('change', checkInboundFormValidity);
@@ -410,7 +460,7 @@
                 console.log('Damage modules loaded:', data);
                 const moduleContainer = document.getElementById('damageModuleContainer');
                 moduleContainer.innerHTML = ''; // 清空旧的模块选项
-                
+
                 if (data.modules.length > 0) {
                     data.modules.forEach(module => {
                         // 创建多选框选项
@@ -420,22 +470,23 @@
                         checkbox.name = 'modules';
                         checkbox.id = `damage-module-${module.id}`;
                         checkbox.classList.add('form-check-input');
-        
+
                         const label = document.createElement('label');
                         label.htmlFor = `damage-module-${module.id}`;
                         label.classList.add('form-check-label');
                         label.textContent = module.unique_code;
-        
+
                         const div = document.createElement('div');
                         div.classList.add('form-check', 'me-3');
                         div.appendChild(checkbox);
                         div.appendChild(label);
-        
+
                         moduleContainer.appendChild(div);
                     });
-                    
+
                     document.getElementById('damageModuleContainer').classList.remove('d-none');
-                    
+                    document.getElementById('damagePressCountContainer').classList.remove('d-none'); // 显示压制数量输入框
+
                     // 添加复选框的事件监听器
                     document.querySelectorAll('#damageModuleContainer input[type="checkbox"]').forEach(function(checkbox) {
                         checkbox.addEventListener('change', checkDamageFormValidity);
@@ -453,14 +504,16 @@
     function checkInboundFormValidity() {
         const moldSetCode = document.getElementById('moldSetCodeInbound').value;
         const modules = document.querySelectorAll('#inboundModuleContainer input[type="checkbox"]:checked');
+        const pressCount = document.getElementById('inboundPressCount').value;
         const saveButton = document.getElementById('inboundSaveButton');
         
         console.log('Checking inbound form validity:', {
             moldSetCodeLength: moldSetCode.length,
-            modulesChecked: modules.length
+            modulesChecked: modules.length,
+            pressCountNotEmpty: pressCount > 0
         });
         
-        saveButton.disabled = !(moldSetCode.length === 5 && modules.length > 0);
+        saveButton.disabled = !(moldSetCode.length === 5 && modules.length > 0 && pressCount > 0);
     }
 
     // 检查出库表单的有效性
@@ -483,14 +536,16 @@
     function checkDamageFormValidity() {
         const moldSetCode = document.getElementById('moldSetCodeDamage').value;
         const modules = document.querySelectorAll('#damageModuleContainer input[type="checkbox"]:checked');
+        const pressCount = document.getElementById('damagePressCount').value;
         const saveButton = document.getElementById('damageSaveButton');
         
         console.log('Checking damage form validity:', {
             moldSetCodeLength: moldSetCode.length,
-            modulesChecked: modules.length
+            modulesChecked: modules.length,
+            pressCountNotEmpty: pressCount > 0
         });
         
-        saveButton.disabled = !(moldSetCode.length === 5 && modules.length > 0);
+        saveButton.disabled = !(moldSetCode.length === 5 && modules.length > 0 && pressCount > 0);
     }
 
     // 为每个表单的输入字段添加事件监听
@@ -498,5 +553,31 @@
     document.getElementById('moldSetCodeOutbound').addEventListener('input', checkOutboundFormValidity);
     document.getElementById('lender').addEventListener('input', checkOutboundFormValidity);
     document.getElementById('moldSetCodeDamage').addEventListener('input', checkDamageFormValidity);
+    document.getElementById('inboundPressCount').addEventListener('input', checkInboundFormValidity);
+    document.getElementById('damagePressCount').addEventListener('input', checkDamageFormValidity);
+
+    function repairInbound(formattedUniqueCode) {
+        // 提取 ':' 后面的部分
+        let actualUniqueCode = formattedUniqueCode.split(': ').pop();
+    
+        fetch("{% url 'repair_inbound' 'dummy-code' %}".replace('dummy-code', actualUniqueCode), {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json'
+            },
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                location.reload();  // 成功后刷新页面
+            } else {
+                console.error("修补入库失败，请重试！");
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+        });
+    }
 </script>
 {% endblock extra_js %}

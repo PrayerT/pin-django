@@ -12,41 +12,60 @@
       </a>
     </li>
 
+    <!-- 一级菜单：模具管理 -->
     <li class="nav-item">
-      <a class="nav-link {% if 'mold_management' in parent %}active{% endif %}" href="{% url 'mold_management' %}">
+      <a class="nav-link" data-bs-toggle="collapse" href="#moldManagementMenu" aria-controls="moldManagementMenu" role="button" aria-expanded="{% if 'mold_management' in parent or 'employee_operations' in parent %}true{% else %}false{% endif %}">
         <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
           <i class="ni ni-building text-dark text-sm opacity-10"></i>
         </div>
         <span class="nav-link-text ms-1">模具管理</span>
       </a>
+      <div class="collapse {% if 'mold_management' in parent or 'employee_operations' in parent %}show{% endif %}" id="moldManagementMenu">
+        <ul class="nav ms-4 ps-3">
+          <li class="nav-item {% if 'mold_management' in parent %}active{% endif %}">
+            <a class="nav-link" href="{% url 'mold_management' %}">
+              <span class="nav-link-text">模具管理</span>
+            </a>
+          </li>
+          <li class="nav-item {% if 'employee_operations' in parent %}active{% endif %}">
+            <a class="nav-link" href="{% url 'employee_operations' %}">
+              <span class="nav-link-text">操作管理</span>
+            </a>
+          </li>
+        </ul>
+      </div>
     </li>
 
+    <!-- 一级菜单：仓库管理 -->
     <li class="nav-item">
-      <a class="nav-link {% if 'employee_operations' in parent %}active{% endif %}" href="{% url 'employee_operations' %}">
+      <a class="nav-link" data-bs-toggle="collapse" href="#warehouseManagementMenu" aria-controls="warehouseManagementMenu" role="button" aria-expanded="false">
         <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
-          <i class="ni ni-settings text-dark text-sm opacity-10"></i>
+          <i class="ni ni-box-2 text-dark text-sm opacity-10"></i>
         </div>
-        <span class="nav-link-text ms-1">操作管理</span>
+        <span class="nav-link-text ms-1">仓库管理</span>
       </a>
+      <div class="collapse" id="warehouseManagementMenu">
+        <ul class="nav ms-4 ps-3">
+          <!-- 在这里添加仓库管理相关的子菜单项 -->
+        </ul>
+      </div>
     </li>
 
-    {% comment %} <li class="nav-item">
-      <a class="nav-link {% if 'all_accounts' in parent %}active{% endif %}" href="{% url 'all_accounts' %}">
-        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
-          <i class="ni ni-single-02 text-dark text-sm opacity-10"></i>
-        </div>
-        <span class="nav-link-text ms-1">所有账号管理</span>
-      </a>
-    </li> {% endcomment %}
-
+    <!-- 一级菜单：质检管理 -->
     <li class="nav-item">
-      <a class="nav-link {% if 'profile' in parent %}active{% endif %}" href="{% url 'profile' %}">
+      <a class="nav-link" data-bs-toggle="collapse" href="#qualityControlMenu" aria-controls="qualityControlMenu" role="button" aria-expanded="false">
         <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
-          <i class="ni ni-single-02 text-dark text-sm opacity-10"></i>
+          <i class="ni ni-check-bold text-dark text-sm opacity-10"></i>
         </div>
-        <span class="nav-link-text ms-1">账号管理</span>
+        <span class="nav-link-text ms-1">质检管理</span>
       </a>
+      <div class="collapse" id="qualityControlMenu">
+        <ul class="nav ms-4 ps-3">
+          <!-- 在这里添加质检管理相关的子菜单项 -->
+        </ul>
+      </div>
     </li>
+
   {% else %}
   <!-- 普通用户菜单 -->
     <li class="nav-item">
@@ -58,31 +77,23 @@
       </a>
     </li>
 
+    <!-- 一级菜单：模具管理 -->
     <li class="nav-item">
-      <a class="nav-link {% if 'mold_management' in parent %}active{% endif %}" href="{% url 'mold_management' %}">
+      <a class="nav-link" data-bs-toggle="collapse" href="#moldManagementMenu" aria-controls="moldManagementMenu" role="button" aria-expanded="{% if 'mold_management' in parent %}true{% else %}false{% endif %}">
         <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
           <i class="ni ni-building text-dark text-sm opacity-10"></i>
         </div>
         <span class="nav-link-text ms-1">模具管理</span>
       </a>
+      <div class="collapse {% if 'mold_management' in parent %}show{% endif %}" id="moldManagementMenu">
+        <ul class="nav ms-4 ps-3">
+          <li class="nav-item {% if 'mold_management' in parent %}active{% endif %}">
+            <a class="nav-link" href="{% url 'mold_management' %}">
+              <span class="nav-link-text">模具管理</span>
+            </a>
+          </li>
+        </ul>
+      </div>
     </li>
-
-    {% comment %} <li class="nav-item">
-      <a class="nav-link {% if 'employee_operations' in parent %}active{% endif %}" href="{% url 'employee_operations' %}">
-        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
-          <i class="ni ni-settings text-dark text-sm opacity-10"></i>
-        </div>
-        <span class="nav-link-text ms-1">操作管理</span>
-      </a>
-    </li>
-
-    <li class="nav-item">
-      <a class="nav-link {% if 'profile' in parent %}active{% endif %}" href="{% url 'profile' %}">
-        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
-          <i class="ni ni-single-02 text-dark text-sm opacity-10"></i>
-        </div>
-        <span class="nav-link-text ms-1">账号管理</span>
-      </a>
-    </li> {% endcomment %}
   {% endif %}
 </ul>
