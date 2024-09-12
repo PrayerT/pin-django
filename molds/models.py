@@ -21,6 +21,13 @@ class MoldSet(models.Model):
     person_in_charge = models.CharField(max_length=100, choices=PERSON_IN_CHARGE_CHOICES, default="未定", verbose_name="负责人")
     need_refresh = models.BooleanField(default=False, verbose_name="需要刷新")
 
+    # 模具套装的标准参数
+    hardness_standard = models.FloatField(null=True, blank=True, verbose_name="硬度标准")
+    tooth_resistance_standard = models.FloatField(null=True, blank=True, verbose_name="齿抗标准")
+    outer_diameter_standard = models.FloatField(null=True, blank=True, verbose_name="外径标准")
+    inner_diameter_standard = models.FloatField(null=True, blank=True, verbose_name="内孔标准")
+    yield_rate = models.FloatField(default=100.0, verbose_name="良率")
+
     def __str__(self):
         return self.name
 

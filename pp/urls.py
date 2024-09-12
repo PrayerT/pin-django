@@ -7,9 +7,11 @@ handler500 = 'molds.views.error_500'
 
 urlpatterns = [
     path('', views.dashboard_view, name='dashboard'),
-    path('admin/', admin.site.urls),
+    # path('admin/', admin.site.urls),
     path('molds/', include('molds.urls')),
     path('accounts/', include('molds.urls')),
     path('tables/', include('molds.table_urls')),
     path("users/", include("users.urls")),
+    path('check/', include('check.urls')),
+    path('warehouse/', include('warehouse.urls')),
 ]

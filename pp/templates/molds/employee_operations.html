@@ -328,7 +328,7 @@
     // 监听输入框字符数变化，达到5位时触发筛选逻辑
     document.getElementById('moldSetCodeInbound').addEventListener('input', function() {
         console.log('Inbound input:', this.value);
-        if (this.value.length === code_length) {
+        if (this.value.length >= code_length) {
             loadInboundModules(this.value);
         }
         checkInboundFormValidity();
@@ -336,7 +336,7 @@
 
     document.getElementById('moldSetCodeOutbound').addEventListener('input', function() {
         console.log('Outbound input:', this.value);
-        if (this.value.length === code_length) {
+        if (this.value.length >= code_length) {
             loadOutboundModules(this.value);
         }
         checkOutboundFormValidity();
@@ -344,7 +344,7 @@
 
     document.getElementById('moldSetCodeDamage').addEventListener('input', function() {
         console.log('Damage input:', this.value);
-        if (this.value.length === code_length) {
+        if (this.value.length >= code_length) {
             loadDamageModules(this.value);
         }
         checkDamageFormValidity();
@@ -394,7 +394,7 @@
 
                     checkInboundFormValidity();
                 } else {
-                    alert("没有可用的模块可供选择。");
+                    //alert("没有可用的模块可供选择。");
                 }
             });
         }
@@ -444,7 +444,7 @@
 
                     checkOutboundFormValidity();
                 } else {
-                    alert("没有可用的模块可供选择。");
+                    //alert("没有可用的模块可供选择。");
                 }
             });
         }
@@ -494,7 +494,7 @@
 
                     checkDamageFormValidity();
                 } else {
-                    alert("没有找到相关的模块。");
+                    //alert("没有找到相关的模块。");
                 }
             });
         }
