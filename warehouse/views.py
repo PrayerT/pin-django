@@ -7,83 +7,78 @@ import json
 from django.db.models import Count
 from datetime import timedelta
 
-# -----------------------------------------------------------------------入库处理逻辑
-def inbound_single_product(product, quantity, merge_flag=False):
-    """单一产品的入库逻辑，优先填满已有该产品的未满货架格"""
-    remaining_quantity = quantity
-    arrangement = []
+def create_inventory_operation(operation_type, details):
+    """创建操作记录，并记录多个产品的详情"""
+    # 创建操作记录
+    operation = InventoryOperation.objects.create(
+        operation_type=operation_type,
+        details_json={'description': details}
+    )
+    return operation
 
-    # Step 1: 计算能整除的部分
-    full_boxes = remaining_quantity // product.items_per_box
-    remaining_boxes = remaining_quantity % product.items_per_box  # 剩余的箱数
-
-    # Step 2: 优先选择只存放该产品且未满的货架格
-    single_product_unfilled_shelves = ShelfProduct.objects.filter(
+def create_inventory_operation_detail(operation, product, shelf, box_count, total_count):
+    """创建操作详情，记录每个产品的箱数和货架信息"""
+    InventoryOperationDetail.objects.create(
+        operation=operation,
         product=product,
-        shelf__max_box_capacity__gt=models.F('box_count')
-    ).annotate(
-        product_count=models.Count('shelf__shelfproduct')
-    ).filter(product_count=1).order_by('shelf__code[2]', 'shelf__code[0]', 'shelf__code[1]')
-    
-    for shelf_product in single_product_unfilled_shelves:
-        available_space = shelf_product.shelf.max_box_capacity - shelf_product.box_count
-        if full_boxes > 0:
-            allocate_quantity = min(available_space, full_boxes * product.items_per_box)
-            shelf_product.box_count += allocate_quantity
-            shelf_product.save()
-            full_boxes -= allocate_quantity // product.items_per_box
-            arrangement.append({"shelf": shelf_product.shelf.code, "allocated_boxes": allocate_quantity})
-            if full_boxes <= 0:
-                break
+        shelf=shelf,
+        quantity=box_count,
+        total_quantity=total_count
+    )
 
-    # Step 3: 处理余数部分
-    if remaining_boxes > 0:
-        if merge_flag:
-            # 查找拼格条件下是否有其他未满的货架
-            partially_filled_shelves = ShelfProduct.objects.filter(
-                product=product,
-                shelf__max_box_capacity__gt=models.F('box_count')
-            ).order_by('shelf__code[2]', 'shelf__code[0]', 'shelf__code[1]')
-            
-            for shelf_product in partially_filled_shelves:
-                available_space = shelf_product.shelf.max_box_capacity - shelf_product.box_count
-                allocate_quantity = min(available_space, remaining_boxes)
-                shelf_product.box_count += allocate_quantity
-                shelf_product.save()
-                remaining_boxes -= allocate_quantity
-                arrangement.append({"shelf": shelf_product.shelf.code, "allocated_boxes": allocate_quantity})
-                if remaining_boxes <= 0:
-                    break
+# -----------------------------------------------------------------------入库处理逻辑
+def inbound_manual_shelves(product, shelf_assignments, items_per_box, operation):
+    """手动分配货架格的入库逻辑，记录每箱数量"""
+    arrangement = []
+    total_count = sum([assignment['box_count'] * items_per_box for assignment in shelf_assignments])
 
-        # 若仍有剩余，或未启用拼格，则单独使用新货架
-        if remaining_boxes > 0:
-            empty_shelf = Shelf.objects.filter(shelfproduct__isnull=True).order_by('code[2]', 'code[0]', 'code[1]').first()
-            if empty_shelf:
-                create_shelf_product(empty_shelf, product, remaining_boxes)
-                arrangement.append({"shelf": empty_shelf.code, "allocated_boxes": remaining_boxes})
+    product.total_quantity += total_count
+    product.save()
+
+    for shelf_assignment in shelf_assignments:
+        shelf_code = shelf_assignment.get('shelf_code')
+        box_count = shelf_assignment.get('box_count')
+
+        # 获取货架对象
+        shelf = Shelf.objects.get(code=shelf_code)
+
+        # 更新/创建货架产品记录
+        create_shelf_product(
+            shelf=shelf,
+            product=product,
+            box_count=box_count
+        )
+
+        # 保存操作详情记录
+        create_inventory_operation_detail(
+            operation=operation,
+            product=product,
+            shelf=shelf,
+            box_count=box_count,
+            items_per_box=items_per_box,
+            total_quantity=box_count * items_per_box  # 每个货架上的总数
+        )
+
+        # 保存分配结果
+        arrangement.append({
+            "shelf": shelf_code,
+            "allocated_boxes": box_count,
+            "items_per_box": items_per_box
+        })
 
     return arrangement
 
-# 创建货架产品记录
-def create_shelf_product(shelf, product, quantity):
-    """创建货架产品记录"""
+def create_shelf_product(shelf, product, box_count):
     shelf_product, created = ShelfProduct.objects.get_or_create(
         shelf=shelf,
         product=product,
-        defaults={'box_count': quantity, 'inbound_time': timezone.now()}
+        defaults={'box_count': box_count, 'inbound_time': timezone.now()}
     )
     if not created:
-        shelf_product.box_count += quantity
+        shelf_product.box_count += box_count
         shelf_product.save()
 
-    # 记录操作到 InventoryOperation 表中
-    InventoryOperation.objects.create(
-        operation_type='inbound',
-        product=product,
-        shelf=shelf,
-        quantity=quantity,
-        details_json={'description': 'Inbound operation with merge flag'}
-    )
+    return shelf_product
 
 # 处理入库请求
 @csrf_exempt
@@ -92,17 +87,28 @@ def inbound_view(request):
         try:
             # 解析上传的 JSON 数据
             data = json.loads(request.body)
+            operation_name = data.get('operation_name')
+            products = data.get('products', [])
             product_arrangements = []  # 存储每个产品的入库安排
 
-            for product_data in data['products']:
-                product_number = product_data['product_number']
-                quantity = product_data['box_count']
+            # 创建操作记录
+            operation = create_inventory_operation(operation_name, 'Manual operation')
+
+            for product_data in products:
+                product_number = product_data.get('product_number')
+                items_per_box = product_data.get('items_per_box')
+                shelf_assignments = product_data.get('shelf_assignments', [])
 
                 # 获取产品对象
                 product = Product.objects.get(product_number=product_number)
-                
+
                 # 调用入库逻辑并获取存放位置
-                storage_arrangement = inbound_single_product(product, quantity, merge_flag=True)
+                storage_arrangement = inbound_manual_shelves(
+                    product=product, 
+                    shelf_assignments=shelf_assignments, 
+                    items_per_box=items_per_box,
+                    operation=operation
+                )
 
                 # 构建返回的货架安排
                 product_arrangements.append({
@@ -114,7 +120,7 @@ def inbound_view(request):
 
         except Exception as e:
             return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
-    
+
     return JsonResponse({'status': 'error', 'message': 'Invalid request method'}, status=405)
 
 # -----------------------------------------------------------------------处理出库的逻辑
@@ -376,6 +382,7 @@ def organize_shelves(request):
                 for product_data in shelf_data['products']:
                     product_number = product_data['product_number']
                     box_count = product_data['box_count']
+                    items_per_box = product_data['items_per_box']
                     inbound_time_str = product_data.get('inbound_time', '')
 
                     # 如果没有提供入库时间，默认设置为三年前
@@ -392,6 +399,7 @@ def organize_shelves(request):
                         shelf=shelf,
                         product=product,
                         box_count=box_count,
+                        items_per_box=items_per_box,
                         inbound_time=inbound_time  # 使用客户端提供的或默认的入库时间
                     )
 
@@ -399,6 +407,7 @@ def organize_shelves(request):
                         'shelf_code': shelf_code,
                         'product_number': product_number,
                         'box_count': box_count,
+                        'items_per_box': items_per_box,
                         'inbound_time': inbound_time.strftime('%Y-%m-%d %H:%M:%S')
                     })
 
@@ -408,3 +417,37 @@ def organize_shelves(request):
             return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
 
     return JsonResponse({'status': 'error', 'message': 'Invalid request method'}, status=405)
+
+def search_products_by_number_fragment(request):
+    """根据产品编号片段进行模糊查询，返回匹配的产品ID和编号"""
+    try:
+        number_fragment = request.GET.get('number_fragment', '')
+        products = Product.objects.filter(product_number__icontains=number_fragment)
+        results = [{'name': product.product_name, 'number': product.product_number} for product in products]
+        return JsonResponse({'status': 'success', 'products': results})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+    
+def search_product_shelfs(request):
+    product_number = request.GET.get('product_number')
+    
+    if not product_number:
+        return JsonResponse({'status': 'error', 'message': '产品编号不能为空'})
+
+    try:
+        product = Product.objects.get(product_number=product_number)
+        shelf_products = ShelfProduct.objects.filter(product=product)
+        
+        # 构建返回的数据，格式为 {货架编号: 箱数}
+        shelf_info = {sp.shelf.code: sp.box_count for sp in shelf_products}
+        
+        return JsonResponse({
+            'status': 'success',
+            'product_data': {
+                'product_number': product.product_number,
+                'product_name': product.product_name,
+                'shelf_info': shelf_info
+            }
+        })
+    except Product.DoesNotExist:
+        return JsonResponse({'status': 'error', 'message': '找不到该产品'})

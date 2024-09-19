@@ -68,3 +68,4 @@ pip-wheel-metadata/
 # Pyre type checker
 .pyre/
 db_backup.sqlite3
+log.txt

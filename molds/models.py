@@ -33,18 +33,34 @@ class MoldSet(models.Model):
 
     @property
     def available_sets(self):
-        grouped_modules = {}
-        for module in self.modules.all():
-            grouped_modules.setdefault(module.location_code, []).append(module)
+        # 初始化所有预期的 location_code，初始值为 0
+        available_modules = self._initialize_available_modules()
         
-        available_counts = [
-            sum(1 for module in modules if module.module_status == 'available')
-            for modules in grouped_modules.values()
-        ]
+        # 统计每个 location_code 中可用的模块数
+        for module in self.modules.filter(module_status='available'):
+            location_code = module.location_code
+            if location_code in available_modules:
+                available_modules[location_code] += 1
         
+        # 获取所有分区的可用模块数
+        available_counts = list(available_modules.values())
+        
+        # 返回最小的可用模块数，作为可用套数
         if available_counts:
             return min(available_counts)
         return 0
+
+    def _initialize_available_modules(self):
+        # 初始化字典，包含所有可能的 location_code，初始值为 0
+        available_modules = {}
+        
+        for key, value in self.partitions.items():
+            for i in range(1, value + 1):
+                # 生成完整的 location_code
+                location_code = f"{key}{chr(64+i)}"
+                available_modules[location_code] = 0
+        
+        return available_modules
     
     @property
     def missing_partitions(self):

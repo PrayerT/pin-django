@@ -29,6 +29,7 @@ DEBUG = True
 ALLOWED_HOSTS = ['localhost']
 
 LOGIN_REDIRECT_URL = '/molds/dashboard/'
+LOGIN_URL = '/molds/login/basic-login/'
 
 # Application definition
 

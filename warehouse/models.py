@@ -14,9 +14,6 @@ class Product(models.Model):
     product_name = models.CharField(max_length=100, verbose_name="产品名称")
     mold_set = models.ForeignKey(MoldSet, on_delete=models.CASCADE, verbose_name="模具套装")
     total_quantity = models.PositiveIntegerField(default=0, verbose_name="总数量")
-
-    # 每箱个数，默认值为100
-    items_per_box = models.PositiveIntegerField(default=100, verbose_name="每箱个数")
     
     # 检验标准
     hardness_standard = models.FloatField(null=True, blank=True, verbose_name="硬度标准")
@@ -32,6 +29,7 @@ class ShelfProduct(models.Model):
     shelf = models.ForeignKey(Shelf, on_delete=models.CASCADE, verbose_name="货架")
     product = models.ForeignKey(Product, on_delete=models.CASCADE, verbose_name="产品")
     box_count = models.PositiveIntegerField(verbose_name="箱数")
+    items_per_box = models.PositiveIntegerField(verbose_name="每箱数量", default=1)
     inbound_time = models.DateTimeField(default=timezone.now, verbose_name="入库时间")  # 入库时间
 
     class Meta:
@@ -49,11 +47,20 @@ class InventoryOperation(models.Model):
 
     id = models.AutoField(primary_key=True)
     operation_type = models.CharField(max_length=10, choices=OPERATION_CHOICES, verbose_name="操作类型")
-    product = models.ForeignKey(Product, on_delete=models.CASCADE, verbose_name="产品")
-    shelf = models.ForeignKey(Shelf, on_delete=models.CASCADE, verbose_name="货架格")
-    quantity = models.PositiveIntegerField(verbose_name="操作箱数")
-    details_json = models.JSONField(verbose_name="操作详情", default=dict)
+    details_json = models.JSONField(verbose_name="操作详情", default=dict)  # 存储操作的概要信息
     created_at = models.DateTimeField(default=timezone.now, verbose_name="操作时间")
 
     def __str__(self):
-        return f"{self.operation_type} - {self.product.product_number} on {self.shelf.code} ({self.quantity} boxes)"
+        return f"{self.operation_type} - {self.created_at.strftime('%Y-%m-%d %H:%M:%S')}"
+
+class InventoryOperationDetail(models.Model):
+    operation = models.ForeignKey(InventoryOperation, related_name='details', on_delete=models.CASCADE, verbose_name="操作记录")
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, verbose_name="产品")
+    shelf = models.ForeignKey(Shelf, on_delete=models.CASCADE, verbose_name="货架格")
+    box_count = models.PositiveIntegerField(verbose_name="操作箱数")  # 每个货架的箱数
+    items_per_box = models.PositiveIntegerField(verbose_name="每箱数量", default=1)  # 每箱的物品数量
+    total_quantity = models.PositiveIntegerField(verbose_name="货架总数")  # 在该货架上的总物品数
+
+    def __str__(self):
+        return f"{self.product.product_number} - {self.shelf.code} ({self.box_count} boxes)"
+

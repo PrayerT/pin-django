@@ -16,4 +16,7 @@ urlpatterns = [
 
     # 整理库存操作的URL
     path('organize/', views.organize_shelves, name='organize'),
+
+    # 模糊查询产品信息的URL
+    path('search-products/',views.search_products_by_number_fragment, name='search-products'),
 ]

@@ -67,11 +67,15 @@ def table_datatables(request):
         fields, _ = HideShowFilter.objects.get_or_create(key=field_name, parent=ModelChoices.MOLDSET)
         field_names.append(fields)
 
-    # model filter
+    # 获取所有反向关系字段名称
+    reverse_fields = [field.name for field in MoldSet._meta.get_fields() if (field.one_to_many or field.one_to_one or field.many_to_many) and field.auto_created]
+
     filter_string = {}
     filter_instance = ModelFilter.objects.filter(parent=ModelChoices.MOLDSET)
     for filter_data in filter_instance:
-        filter_string[f'{filter_data.key}__icontains'] = filter_data.value
+        if filter_data.key not in reverse_fields:
+            filter_string[f'{filter_data.key}__icontains'] = filter_data.value
+
 
     order_by = request.GET.get('order_by', 'id')
     queryset = MoldSet.objects.filter(**filter_string).order_by(order_by)
