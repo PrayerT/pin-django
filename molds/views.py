@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.core.paginator import Paginator
 from django.db.models import Max
 from django.views.decorators.http import require_POST
+from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 
 def default(request):
     context = {
@@ -93,9 +94,13 @@ def create_moldset(request):
 def view_module(request, module_code):
     mold_set = get_object_or_404(MoldSet, code=module_code)
     modules = MoldModule.objects.filter(mold_set=mold_set)
+    print('Modules:', modules)
+
+    all_location_labels = generate_all_location_labels(mold_set.partitions)
 
     # 生成位置标签
     location_labels = generate_location_labels(modules)
+    print('Location labels:', location_labels)
 
     # 获取最新的操作记录的时间戳，并格式化为字符串
     latest_operation = OperationRecord.objects.filter(mold=mold_set).order_by('-operation_time').first()
@@ -132,8 +137,9 @@ def view_module(request, module_code):
         for i in range(1, value + 1):
             # 生成完整的 location_code 和标签
             location_code = f"{key}{chr(64+i)}"
-            label = get_location_label(location_code, location_labels)
+            label = get_location_label(location_code, all_location_labels)
             location_options.append((location_code, label))
+            print('Location code:', location_code, 'Label:', label)
 
     context = {
         'mold_set': mold_set,
@@ -190,7 +196,15 @@ def employee_operations(request):
                 location_label = f"上冲{position_number}"
         else:
             # 对于其他前缀的模块，使用原有的逻辑生成标签
-            location_label = f"{partition_labels.get(location_prefix, '')}{position_number}"
+            label = partition_labels.get(location_prefix, '')
+            if isinstance(label, list):
+                # 如果标签是列表，根据 position_number 选择对应的标签
+                if position_number <= len(label):
+                    location_label = label[position_number - 1]
+                else:
+                    location_label = f"{label[-1]}{position_number}"
+            else:
+                location_label = f"{label}{position_number}"
 
         # 生成格式化后的 unique_code
         formatted_unique_code = f"{location_label}: {module.unique_code}"
@@ -218,15 +232,15 @@ def employee_operations(request):
     # 创建报损操作数据
     damage_operation_data = []
     for module in damaged_modules:
-        operation_time = module_latest_operation_time.get(module.id, '--')
+        operation_time = module_latest_operation_time.get(module.id, None)  # 使用 None 代替 '--'
         mold_code = module.mold_set.code
-        formatted_unique_code = format_unique_code(module)  # 使用格式化后的 unique_code
-        total_press_count = sum(module.press_counts)  # 计算压制次数的总和
+        formatted_unique_code = format_unique_code(module)
+        total_press_count = sum(module.press_counts) if hasattr(module, 'press_counts') and isinstance(module.press_counts, (list, tuple)) else 0  # 确保 press_counts 可迭代
 
         damage_operation_data.append({
-            'operation_time': operation_time.strftime('%Y年%m月%d日 %I:%M %p') if operation_time != '--' else '--',
+            'operation_time': operation_time,  # 保持为 datetime 对象或 None
             'mold_code': mold_code,
-            'module_unique_code': formatted_unique_code,  # 更新为格式化后的 unique_code
+            'module_unique_code': formatted_unique_code,
             'total_press_count': total_press_count,
         })
 
@@ -241,19 +255,36 @@ def employee_operations(request):
     page_number_damage = request.GET.get('page_damage', 1)  # 获取报损操作的当前页码
 
     # 获取指定页的数据
-    pending_operations_page = paginator_pending.get_page(page_number_pending)
-    all_operations_page = paginator_all.get_page(page_number_all)
-    damage_operations_page = paginator_damage.get_page(page_number_damage)  # 获取报损操作的指定页数据
+    try:
+        pending_operations_page = paginator_pending.page(page_number_pending)
+    except PageNotAnInteger:
+        pending_operations_page = paginator_pending.page(1)
+    except EmptyPage:
+        pending_operations_page = paginator_pending.page(paginator_pending.num_pages)
+
+    try:
+        all_operations_page = paginator_all.page(page_number_all)
+    except PageNotAnInteger:
+        all_operations_page = paginator_all.page(1)
+    except EmptyPage:
+        all_operations_page = paginator_all.page(paginator_all.num_pages)
+
+    try:
+        damage_operations_page = paginator_damage.page(page_number_damage)
+    except PageNotAnInteger:
+        damage_operations_page = paginator_damage.page(1)
+    except EmptyPage:
+        damage_operations_page = paginator_damage.page(paginator_damage.num_pages)
 
     # 处理待确认操作数据
     pending_operation_data = []
     for record in pending_operations_page:
         operation_type = record.get_operation_type_display()
-        operation_time = record.operation_time.strftime('%Y年%m月%d日 %I:%M %p')
+        operation_time = record.operation_time  # 保持为 datetime 对象
 
         module_unique_codes = [
             format_unique_code(module) for module in record.mold_modules.all()
-        ]  # 格式化模块的 unique_code
+        ]
 
         if record.operation_type == 'outbound':
             if record.confirmed_outbound_time:
@@ -265,20 +296,20 @@ def employee_operations(request):
             waiting_hours_str = f"{waiting_hours} 小时"
             lender = record.lender
             status = record.status
-            confirmed_outbound_time = record.confirmed_outbound_time.strftime('%Y年%m月%d日 %I:%M %p') if record.confirmed_outbound_time else '--'
+            confirmed_outbound_time = record.confirmed_outbound_time  # 保持为 datetime 对象或 None
             show_confirm_button = record.status == '待确认'
         else:
             waiting_hours_str = '--'
             lender = '--'
             status = '--'
-            confirmed_outbound_time = '--'
+            confirmed_outbound_time = None
             show_confirm_button = False
 
         pending_operation_data.append({
             'record': record,
-            'operation_time': operation_time,
+            'operation_time': operation_time,  # 保持为 datetime 对象或 None
             'operation_type': operation_type,
-            'module_unique_codes': module_unique_codes,  # 更新为格式化后的 unique_code 列表
+            'module_unique_codes': module_unique_codes,
             'waiting_hours': waiting_hours_str,
             'lender': lender,
             'status': status,
@@ -290,11 +321,11 @@ def employee_operations(request):
     all_operation_data = []
     for record in all_operations_page:
         operation_type = record.get_operation_type_display()
-        operation_time = record.operation_time.strftime('%Y年%m月%d日 %I:%M %p')
+        operation_time = record.operation_time  # 保持为 datetime 对象
 
         module_unique_codes = [
             format_unique_code(module) for module in record.mold_modules.all()
-        ]  # 格式化模块的 unique_code
+        ]
 
         if record.operation_type == 'outbound':
             if record.confirmed_outbound_time:
@@ -306,18 +337,18 @@ def employee_operations(request):
             waiting_hours_str = f"{waiting_hours} 小时"
             lender = record.lender
             status = record.status
-            confirmed_outbound_time = record.confirmed_outbound_time.strftime('%Y年%m月%d日 %I:%M %p') if record.confirmed_outbound_time else '--'
+            confirmed_outbound_time = record.confirmed_outbound_time  # 保持为 datetime 对象或 None
             show_confirm_button = record.status == '待确认'
         else:
             waiting_hours_str = '--'
             lender = '--'
             status = '--'
-            confirmed_outbound_time = '--'
+            confirmed_outbound_time = None
             show_confirm_button = False
 
         all_operation_data.append({
             'record': record,
-            'operation_time': operation_time,
+            'operation_time': operation_time,  # 保持为 datetime 对象或 None
             'operation_type': operation_type,
             'module_unique_codes': module_unique_codes,  # 更新为格式化后的 unique_code 列表
             'waiting_hours': waiting_hours_str,
@@ -607,6 +638,37 @@ def generate_location_labels(modules):
         location_labels[module.id] = location_label
 
     return location_labels
+
+def generate_all_location_labels(partitions):
+    """
+    根据分区信息生成所有位置代码及其对应的标签。
+    """
+    partition_labels = {
+        'A': ['上外', '上内', '上冲'],
+        'B': ['中模'],
+        'C': ['下冲'],
+        'D': ['芯棒'],
+        'E': ['整形']
+    }
+    
+    location_labels = {}
+    for key, value in partitions.items():
+        for i in range(1, value + 1):
+            location_code = f"{key}{chr(64+i)}"
+            if key == 'A':
+                if value == 1:
+                    label = '上冲'
+                elif i == 1:
+                    label = '上外'
+                elif i == 2:
+                    label = '上内'
+                else:
+                    label = f"上冲{i}"
+            else:
+                label = f"{partition_labels.get(key, ['未知位置'])[0]}"
+            location_labels[location_code] = label
+    return location_labels
+
 
 def convert_location_codes(missing_partitions, mold_set):
     # 获取 MoldSet 的分区信息

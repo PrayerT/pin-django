@@ -20,6 +20,12 @@
     .height{
         height: 40px !important;
     }
+    /* 加载指示器样式 */
+    #loadingIndicator {
+        display: none;
+        text-align: center;
+        margin-bottom: 10px;
+    }
 </style>
 {% endblock extrastyle %}
 
@@ -31,7 +37,7 @@
             <div class="page-size ms-auto me-3">
                 <form method="post">
                     {% csrf_token %}
-                    <select onchange="getPageItems(this)" name="" id="" class="form-select">
+                    <select onchange="getPageItems(this)" class="form-select height">
                         <option {% if items == 5 %} selected {% endif %} value="5">5条</option>
                         <option {% if items == 10 %} selected {% endif %} value="10">10条</option>
                         <option {% if items == 15 %} selected {% endif %} value="15">15条</option>
@@ -49,35 +55,21 @@
                 </button>
             </div>
         </div>        
-        <div class="mb-4">
-            <form action="{% url "create_filter" %}" method="post">
-                {% csrf_token %}
 
-                <div class="d-flex gap-3 align-items-center mb-3">
-                    <h5>筛选</h5>
-                    <button id="addButton" type="button" class="btn btn-primary">添加条件</button>
-                </div>
-                <div class="mb-3" id="inputContainer">
-                    {% if filter_instance %}
-                        {% for filter_data in filter_instance %}
-                        <div class="d-flex gap-3 mb-3">
-                            <div class="d-flex gap-3">
-                                <select name="key" id="" class="form-select rounded height">
-                                    {% for field in db_field_names %}
-                                        <option {% if filter_data.key == field %}selected{% endif %} value="{{ field }}">{{ field }}</option>
-                                    {% endfor %}
-                                </select>
-                                <input type="text" value="{{ filter_data.value }}" placeholder="输入值" name="value" id="" class="form-control rounded height">
-                            </div>
-                            <a href="{% url "delete_filter" filter_data.id %}" class="remove-button btn btn-danger">X</a>
-                        </div>
-                        {% endfor %}
-                    {% endif %}
-                </div>
-                <button id="submitButton" type="submit" {% if not filter_instance %} style="display: none;" {% endif %} class="btn btn-success">提交</button>
+        <!-- 综合搜索输入框 -->
+        <div class="mb-4">
+            <div class="d-flex gap-3 align-items-center mb-3">
+                <h5>综合搜索</h5>
             </div>
-            </form>
+            <div class="mb-3">
+                <input type="text" id="searchInput" placeholder="搜索模具套装编号或名称" class="form-control rounded height">
+            </div>
+            <!-- 加载指示器 -->
+            <div id="loadingIndicator">
+                <p>加载中...</p>
+            </div>
         </div>
+
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <div>
@@ -100,7 +92,7 @@
 
             <div class="card-body">
                 <div class="dt-responsive table-responsive">
-                    <table class="table">
+                    <table class="table" id="resultsTable" data-is-authenticated="{{ request.user.is_authenticated|yesno:"true,false" }}">
                         <thead>
                             <tr>
                                 <th scope="col">序号</th>
@@ -151,11 +143,13 @@
                                     {% endif %}
                                 </td>
                                 <td>{{ moldset.person_in_charge }}</td>
-                                <td>
-                                    <a class="btn btn-info btn-sm px-3" href="view_module/{{ moldset.code }}">查看模块</a>
-                                    <a data-bs-toggle="modal" data-bs-target="#editMoldSet-{{moldset.id}}" class="btn btn-primary btn-sm px-3" href="#"><i class="fas fa-edit"></i></a>
-                                    <a data-bs-toggle="modal" data-bs-target="#deleteMoldSet-{{moldset.id}}" class="btn btn-danger btn-sm px-3" href="#"><i class="fas fa-trash-alt"></i></a>
-                                </td>
+                                {% if request.user.is_authenticated %}
+                                    <td>
+                                        <a class="btn btn-info btn-sm px-3" href="{% url 'view_module' moldset.code %}">查看模块</a>
+                                        <a data-bs-toggle="modal" data-bs-target="#editMoldSet-{{moldset.id}}" class="btn btn-primary btn-sm px-3" href="#"><i class="fas fa-edit"></i></a>
+                                        <a data-bs-toggle="modal" data-bs-target="#deleteMoldSet-{{moldset.id}}" class="btn btn-danger btn-sm px-3" href="#"><i class="fas fa-trash-alt"></i></a>
+                                    </td>
+                                {% endif %}
                             </tr>
 
                             <!-- Edit Mold Set Modal -->
@@ -182,32 +176,32 @@
                                                     <!-- 编辑模具套装名称 -->
                                                     <div class="col-md-6">
                                                         <div class="form-group">
-                                                            <label for="name" class="form-label">模具套装名称</label>
-                                                            <input type="text" value="{{ moldset.name }}" name="name" id="name" class="form-control" required>
+                                                            <label for="name-{{ moldset.id }}" class="form-label">模具套装名称</label>
+                                                            <input type="text" value="{{ moldset.name }}" name="name" id="name-{{ moldset.id }}" class="form-control" required>
                                                         </div>
                                                     </div>
                                                     
                                                     <!-- 编辑位置 -->
                                                     <div class="col-md-6">
                                                         <div class="form-group">
-                                                            <label for="location" class="form-label">位置</label>
-                                                            <input type="text" value="{{ moldset.location }}" name="location" id="location" class="form-control" required>
+                                                            <label for="location-{{ moldset.id }}" class="form-label">位置</label>
+                                                            <input type="text" value="{{ moldset.location }}" name="location" id="location-{{ moldset.id }}" class="form-control" required>
                                                         </div>
                                                     </div>
                                                     
                                                     <!-- 编辑预警下限 -->
                                                     <div class="col-md-6">
                                                         <div class="form-group">
-                                                            <label for="warning_threshold" class="form-label">预警下限</label>
-                                                            <input type="number" value="{{ moldset.warning_threshold }}" name="warning_threshold" id="warning_threshold" class="form-control" required>
+                                                            <label for="warning_threshold-{{ moldset.id }}" class="form-label">预警下限</label>
+                                                            <input type="number" value="{{ moldset.warning_threshold }}" name="warning_threshold" id="warning_threshold-{{ moldset.id }}" class="form-control" required>
                                                         </div>
                                                     </div>
                                                     
                                                     <!-- 编辑负责人 -->
                                                     <div class="col-md-6">
                                                         <div class="form-group">
-                                                            <label for="person_in_charge" class="form-label">负责人</label>
-                                                            <select class="form-control" name="person_in_charge" id="person_in_charge" required>
+                                                            <label for="person_in_charge-{{ moldset.id }}" class="form-label">负责人</label>
+                                                            <select class="form-control" name="person_in_charge" id="person_in_charge-{{ moldset.id }}" required>
                                                                 {% for choice in moldset.PERSON_IN_CHARGE_CHOICES %}
                                                                     <option value="{{ choice.0 }}" {% if moldset.person_in_charge == choice.0 %}selected{% endif %}>
                                                                         {{ choice.1 }}
@@ -258,35 +252,38 @@
                     </table>
                 </div>
             </div>
-            {% if mold_sets.has_other_pages %}
-            <nav aria-label="Page navigation example">
-                <ul class="pagination justify-content-center">
-                    {% if mold_sets.has_previous %}
-                        <li class="page-item">
-                            <a class="page-link" href="?page={{ mold_sets.previous_page_number }}" aria-label="上一页">
-                                <span aria-hidden="true">&laquo;</span>
-                                <span class="sr-only">上一页</span>
-                            </a>
-                        </li>
-                    {% endif %}
-                    {% for n in mold_sets.paginator.page_range %}
-                        {% if mold_sets.number == n %}
-                            <li class="page-item active"><a class="page-link">{{ n }}</a></li>
-                        {% elif  n > mold_sets.number|add:'-3' and n < mold_sets.number|add:'3' %}
-                            <li class="page-item"><a class="page-link" href="?page={{n}}">{{ n }}</a></li>
+            <!-- 分页控件容器 -->
+            <div id="paginationContainer">
+                {% if mold_sets.has_other_pages %}
+                <nav aria-label="Page navigation example">
+                    <ul class="pagination justify-content-center">
+                        {% if mold_sets.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ mold_sets.previous_page_number }}" aria-label="上一页">
+                                    <span aria-hidden="true">&laquo;</span>
+                                    <span class="sr-only">上一页</span>
+                                </a>
+                            </li>
                         {% endif %}
-                    {% endfor %}
-                    {% if mold_sets.has_next %}
-                        <li class="page-item">
-                            <a class="page-link" href="?page={{ mold_sets.next_page_number }}" aria-label="下一页">
-                                <span aria-hidden="true">&raquo;</span>
-                                <span class="sr-only">下一页</span>
-                            </a>
-                        </li>
-                    {% endif %}
-                </ul>
-            </nav>
-            {% endif %}
+                        {% for n in mold_sets.paginator.page_range %}
+                            {% if mold_sets.number == n %}
+                                <li class="page-item active"><a class="page-link">{{ n }}</a></li>
+                            {% elif  n > mold_sets.number|add:'-3' and n < mold_sets.number|add:'3' %}
+                                <li class="page-item"><a class="page-link" href="?page={{n}}">{{ n }}</a></li>
+                            {% endif %}
+                        {% endfor %}
+                        {% if mold_sets.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ mold_sets.next_page_number }}" aria-label="下一页">
+                                    <span aria-hidden="true">&raquo;</span>
+                                    <span class="sr-only">下一页</span>
+                                </a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+                {% endif %}
+            </div>
         </div>
     </div>
 
@@ -423,10 +420,11 @@
         </div>
     </div>
 </div>
-
 {% endblock content %}
 
 {% block extra_js %}
+<script src="{% static 'assets/js/jquery.min.js' %}"></script>
+<!-- 页面特定的脚本 -->
 <script>
     function getPageItems(selectObject) {
       var value = selectObject.value;
@@ -446,54 +444,15 @@
 </script>
 
 <script>
-    document.getElementById('addButton').addEventListener('click', function() {
-      var fieldNames = {{ db_field_names|safe }};
-  
-      var template = `
-        <div class="input-container d-flex align-items-start gap-3 mb-3">
-          <div class="d-flex">
-            <select name="key" class="form-select rounded-0">
-              ${fieldNames.map(option => `<option value="${option}">${option}</option>`).join('')}
-            </select>
-            <input name="value" class="form-control rounded-0" type="text" placeholder="输入值">
-          </div>
-          <button class="remove-button btn btn-danger" onclick="removeInputContainer(this)">X</button>
-        </div>
-      `;
-  
-      var tempDiv = document.createElement('div');
-      tempDiv.innerHTML = template;
-  
-      document.getElementById('inputContainer').appendChild(tempDiv);
-  
-      document.getElementById('submitButton').style.display = 'inline-block';
-    });
-  
-    function removeInputContainer(element) {
-      var inputContainer = element.closest('.input-container');
-  
-      inputContainer.remove();
-      
-      var inputContainers = document.getElementsByClassName('input-container');
-      if (inputContainers.length === 0) {
-        document.getElementById('submitButton').style.display = 'none';
-      }
-    }
-</script>
-<script>
     document.addEventListener('DOMContentLoaded', function () {
         // 更新分区数据到隐藏的input
         document.getElementById('moldset-form').addEventListener('submit', function () {
             const partitions = {};
             document.querySelectorAll('.partition-quantity').forEach(input => {
-                const prefix = input.getAttribute('data-prefix');  // A, B, C, D, E
+                const prefix = input.getAttribute('data-prefix');  // A, B, C, D
                 const quantity = parseInt(input.value, 10);
                 if (quantity > 0) {
-                    for (let i = 1; i <= quantity; i++) {
-                        const secondChar = String.fromCharCode(64 + i);  // 生成A, B, C...
-                        const code = `${prefix}${secondChar}`;  // 生成代码，例如AA, AB, BA, CA...
-                        partitions[code] = quantity;
-                    }
+                    partitions[prefix] = quantity;
                 }
             });
             document.getElementById('id_partitions').value = JSON.stringify(partitions);
@@ -516,6 +475,210 @@
                     alert('更新状态时发生错误。');
                 }
             });
+        });
+    });
+</script>
+
+<!-- 实时搜索功能的JavaScript -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const searchInput = document.getElementById('searchInput');
+        const resultsTableBody = document.querySelector('#resultsTable tbody');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const paginationContainer = document.getElementById('paginationContainer');
+        const resultsTable = document.getElementById('resultsTable');
+        const isAuthenticated = resultsTable.dataset.isAuthenticated === 'true'; // 布尔值
+    
+        // Debounce 函数，限制请求频率
+        function debounce(func, delay) {
+            let timeout;
+            return function(...args) {
+                clearTimeout(timeout);
+                timeout = setTimeout(() => func.apply(this, args), delay);
+            };
+        }
+    
+        // 定义搜索函数
+        const performSearch = debounce(function(page = 1) {
+            const query = searchInput.value.trim();
+    
+            if (query !== '') {
+                // 显示加载指示器
+                loadingIndicator.style.display = 'block';
+                // 隐藏分页控件
+                paginationContainer.style.display = 'none';
+            } else {
+                // 隐藏加载指示器
+                loadingIndicator.style.display = 'none';
+                // 显示分页控件
+                paginationContainer.style.display = 'block';
+            }
+    
+            // 发送 AJAX 请求
+            fetch("{% url 'search_moldsets' %}?q=" + encodeURIComponent(query) + '&page=' + page, {
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (query !== '') {
+                    // 隐藏分页控件
+                    paginationContainer.style.display = 'none';
+                } else {
+                    // 显示分页控件
+                    paginationContainer.style.display = 'block';
+                }
+    
+                // 隐藏加载指示器
+                loadingIndicator.style.display = 'none';
+    
+                // 清空当前表格内容
+                resultsTableBody.innerHTML = '';
+    
+                if (data.mold_sets.length > 0) {
+                    data.mold_sets.forEach(function(mold_set, index) {
+                        const row = document.createElement('tr');
+                        row.classList.add('align-middle');
+    
+                        // 序号
+                        const seqCell = document.createElement('td');
+                        seqCell.textContent = (page - 1) * 10 + index + 1; // 根据每页10条计算序号
+                        row.appendChild(seqCell);
+    
+                        // 名称
+                        const nameCell = document.createElement('td');
+                        nameCell.textContent = mold_set.name;
+                        row.appendChild(nameCell);
+    
+                        // 编号
+                        const codeCell = document.createElement('td');
+                        codeCell.textContent = mold_set.code;
+                        row.appendChild(codeCell);
+    
+                        // 位置
+                        const locationCell = document.createElement('td');
+                        locationCell.textContent = mold_set.location;
+                        row.appendChild(locationCell);
+    
+                        // 分区
+                        const partitionCell = document.createElement('td');
+                        if (mold_set.partitions) {
+                            const partitions = mold_set.partitions;
+                            for (const [partition, quantity] of Object.entries(partitions)) {
+                                if (quantity > 0) {
+                                    let partitionName = '';
+                                    switch (partition.charAt(0)) {
+                                        case 'A':
+                                            partitionName = '上冲';
+                                            break;
+                                        case 'B':
+                                            partitionName = '中模';
+                                            break;
+                                        case 'C':
+                                            partitionName = '下冲';
+                                            break;
+                                        case 'D':
+                                            partitionName = '芯棒';
+                                            break;
+                                        case 'E':
+                                            partitionName = '整形';
+                                            break;
+                                        default:
+                                            partitionName = '未知分区';
+                                    }
+                                    const div = document.createElement('div');
+                                    div.textContent = `${partitionName}：共${quantity}类`;
+                                    partitionCell.appendChild(div);
+                                }
+                            }
+                        }
+                        row.appendChild(partitionCell);
+    
+                        // 可用套数
+                        const availableSetsCell = document.createElement('td');
+                        availableSetsCell.textContent = mold_set.available_sets;
+                        row.appendChild(availableSetsCell);
+    
+                        // 预警下限
+                        const warningThresholdCell = document.createElement('td');
+                        warningThresholdCell.textContent = mold_set.warning_threshold;
+                        row.appendChild(warningThresholdCell);
+    
+                        // 状态
+                        const statusCell = document.createElement('td');
+                        if (mold_set.status === 'enough') {
+                            const span = document.createElement('span');
+                            span.classList.add('badge', 'bg-gradient-success');
+                            span.textContent = '充足';
+                            statusCell.appendChild(span);
+                        } else if (mold_set.status === 'not_enough') {
+                            const span = document.createElement('span');
+                            span.classList.add('badge', 'bg-gradient-danger');
+                            span.textContent = '不足';
+                            statusCell.appendChild(span);
+                        }
+                        row.appendChild(statusCell);
+    
+                        // 负责人
+                        const personCell = document.createElement('td');
+                        personCell.textContent = mold_set.person_in_charge;
+                        row.appendChild(personCell);
+    
+                        // 操作
+                        if (isAuthenticated) {
+                            const actionCell = document.createElement('td');
+    
+                            // 查看模块按钮
+                            const viewBtn = document.createElement('a');
+                            viewBtn.classList.add('btn', 'btn-info', 'btn-sm', 'px-3');
+                            viewBtn.href = `view_module/${mold_set.code}/`;
+                            viewBtn.textContent = '查看模块';
+                            actionCell.appendChild(viewBtn);
+    
+                            // 编辑按钮
+                            const editBtn = document.createElement('button');
+                            editBtn.classList.add('btn', 'btn-primary', 'btn-sm', 'px-3', 'ms-2');
+                            editBtn.setAttribute('data-bs-toggle', 'modal');
+                            editBtn.setAttribute('data-bs-target', `#editMoldSet-${mold_set.id}`);
+                            editBtn.innerHTML = '<i class="fas fa-edit"></i>';
+                            actionCell.appendChild(editBtn);
+    
+                            // 删除按钮
+                            const deleteBtn = document.createElement('button');
+                            deleteBtn.classList.add('btn', 'btn-danger', 'btn-sm', 'px-3', 'ms-2');
+                            deleteBtn.setAttribute('data-bs-toggle', 'modal');
+                            deleteBtn.setAttribute('data-bs-target', `#deleteMoldSet-${mold_set.id}`);
+                            deleteBtn.innerHTML = '<i class="fas fa-trash-alt"></i>';
+                            actionCell.appendChild(deleteBtn);
+    
+                            row.appendChild(actionCell);
+                        }
+    
+                        resultsTableBody.appendChild(row);
+                    });
+                } else {
+                    // 如果没有结果，显示提示信息
+                    const row = document.createElement('tr');
+                    const noDataCell = document.createElement('td');
+                    noDataCell.colSpan = 10; // 根据表格列数调整
+                    noDataCell.className = 'text-center';
+                    noDataCell.textContent = '未找到匹配的模具套装。';
+                    row.appendChild(noDataCell);
+                    resultsTableBody.appendChild(row);
+                }
+            })
+            .catch(error => {
+                // 隐藏加载指示器
+                loadingIndicator.style.display = 'none';
+                console.error('Error:', error);
+            });
+        }, 300); // 300 毫秒延迟
+
+        // 监听输入事件
+        searchInput.addEventListener('input', function() {
+            performSearch();
         });
     });
 </script>

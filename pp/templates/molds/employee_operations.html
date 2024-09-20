@@ -1,5 +1,6 @@
 {% extends "layouts/base.html" %}
 {% load static %}
+{% load tz %}
 
 {% block content %}
 <div class="container mt-4">
@@ -173,7 +174,7 @@
                 {% for item in pending_operation_data %}
                 <tr>
                     <td>{{ forloop.counter }}</td>
-                    <td>{{ item.operation_time }}</td>
+                    <td>{{ item.operation_time|localtime|date:"Y年m月d日 h:i A" }}</td>
                     <td>{{ item.operation_type }}</td>
                     <td>{{ item.record.mold.code }}</td>
                     <td>
@@ -183,7 +184,7 @@
                     </td>
                     <td>{{ item.lender }}</td>
                     <td>{{ item.status }}</td>
-                    <td>{{ item.confirmed_outbound_time }}</td>
+                    <td>{{ item.confirmed_outbound_time|localtime|date:"Y年m月d日 h:i A" }}</td>
                     <td>{{ item.waiting_hours }}</td>
                     <td>
                         <a href="{% url 'confirm_outbound' item.record.id %}" class="btn btn-success btn-sm">确认</a>
@@ -242,7 +243,7 @@
                 {% for item in damage_operation_data %}
                 <tr id="module-row-{{ item.module_unique_code }}">
                     <td>{{ forloop.counter }}</td>
-                    <td>{{ item.operation_time }}</td>
+                    <td>{{ item.operation_time|localtime|date:"Y年m月d日 h:i A" }}</td>
                     <td>{{ item.mold_code }}</td>
                     <td>{{ item.module_unique_code }}</td>
                     <td>{{ item.total_press_count }}</td>
@@ -281,7 +282,7 @@
                 {% for item in all_operation_data %}
                 <tr>
                     <td>{{ forloop.counter }}</td>
-                    <td>{{ item.operation_time }}</td>
+                    <td>{{ item.operation_time|localtime|date:"Y年m月d日 h:i A" }}</td>
                     <td>{{ item.operation_type }}</td>
                     <td>{{ item.record.mold.code }}</td>
                     <td>
@@ -291,7 +292,7 @@
                     </td>
                     <td>{{ item.lender }}</td>
                     <td>{{ item.status }}</td>
-                    <td>{{ item.confirmed_outbound_time }}</td>
+                    <td>{{ item.confirmed_outbound_time|localtime|date:"Y年m月d日 h:i A" }}</td>
                     <td>{{ item.waiting_hours }}</td>
                 </tr>
                 {% endfor %}
@@ -502,19 +503,27 @@
 
     // 检查入库表单的有效性
     function checkInboundFormValidity() {
-        const moldSetCode = document.getElementById('moldSetCodeInbound').value;
+        const moldSetCode = document.getElementById('moldSetCodeInbound').value.trim();
         const modules = document.querySelectorAll('#inboundModuleContainer input[type="checkbox"]:checked');
-        const pressCount = document.getElementById('inboundPressCount').value;
+        const pressCount = document.getElementById('inboundPressCount').value.trim();
         const saveButton = document.getElementById('inboundSaveButton');
+        
+        // 将 pressCount 转换为数字
+        const pressCountNumber = Number(pressCount);
+        
+        // 检查 pressCount 是否不为空且为非负数
+        const isPressCountValid = pressCount !== '' && !isNaN(pressCountNumber) && pressCountNumber >= 0;
         
         console.log('Checking inbound form validity:', {
             moldSetCodeLength: moldSetCode.length,
             modulesChecked: modules.length,
-            pressCountNotEmpty: pressCount > 0
+            pressCountNotEmpty: pressCount !== '',
+            pressCountValid: isPressCountValid
         });
         
-        saveButton.disabled = !(moldSetCode.length === 5 && modules.length > 0 && pressCount > 0);
-    }
+        // 只有当所有条件都满足时，启用保存按钮
+        saveButton.disabled = !(moldSetCode.length > 0 && modules.length > 0 && isPressCountValid);
+    }    
 
     // 检查出库表单的有效性
     function checkOutboundFormValidity() {
@@ -529,7 +538,7 @@
             lenderNotEmpty: lender.trim() !== ''
         });
         
-        saveButton.disabled = !(moldSetCode.length === 5 && modules.length > 0 && lender.trim() !== '');
+        saveButton.disabled = !(moldSetCode.length != 0 && modules.length > 0 && lender.trim() !== '');
     }
 
     // 检查报损表单的有效性
@@ -545,7 +554,7 @@
             pressCountNotEmpty: pressCount > 0
         });
         
-        saveButton.disabled = !(moldSetCode.length === 5 && modules.length > 0 && pressCount > 0);
+        saveButton.disabled = !(moldSetCode.length != 0 && modules.length > 0 && pressCount > 0);
     }
 
     // 为每个表单的输入字段添加事件监听

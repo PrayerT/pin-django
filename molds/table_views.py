@@ -9,6 +9,9 @@ from django.http import JsonResponse, HttpResponse
 from django.views import View
 import csv
 import json
+from django.db.models import Q
+from django.utils import timezone
+import pytz
 
 # 创建或更新过滤条件
 def create_filter(request):
@@ -28,6 +31,51 @@ def create_filter(request):
                 value=value
             )
         return redirect(reverse('mold_management'))
+
+@login_required
+def search_moldsets(request):
+    query = request.GET.get('q', '').strip()
+    page_number = request.GET.get('page', 1)
+    items_per_page = request.GET.get('items', 10)  # 从前端传递的每页显示条数
+
+    if query:
+        mold_sets = MoldSet.objects.filter(
+            Q(code__icontains=query) | Q(name__icontains=query)
+        )
+    else:
+        mold_sets = MoldSet.objects.all()
+    
+    paginator = Paginator(mold_sets, items_per_page)  # 分页
+    try:
+        page_obj = paginator.page(page_number)
+    except:
+        page_obj = paginator.page(1)
+    
+    # 构建返回的 JSON 数据
+    mold_sets_data = []
+    for mold_set in page_obj.object_list:
+        mold_sets_data.append({
+            'id': mold_set.id,
+            'code': mold_set.code,
+            'name': mold_set.name,
+            'location': mold_set.location,
+            'partitions': json.dumps(mold_set.partitions),  # 转为JSON字符串
+            'available_sets': mold_set.available_sets,
+            'warning_threshold': mold_set.warning_threshold,
+            'status': mold_set.status,
+            'person_in_charge': mold_set.person_in_charge,
+        })
+    
+    # 构建分页信息
+    pagination_data = {
+        'has_previous': page_obj.has_previous(),
+        'has_next': page_obj.has_next(),
+        'num_pages': paginator.num_pages,
+        'current_page': page_obj.number,
+        'page_range': list(paginator.page_range),
+    }
+    
+    return JsonResponse({'mold_sets': mold_sets_data, 'pagination': pagination_data})
 
 # 处理分页项数的函数
 def create_page_items(request):
@@ -77,7 +125,7 @@ def table_datatables(request):
             filter_string[f'{filter_data.key}__icontains'] = filter_data.value
 
 
-    order_by = request.GET.get('order_by', 'id')
+    order_by = request.GET.get('order_by', '-id')
     queryset = MoldSet.objects.filter(**filter_string).order_by(order_by)
     form = MoldSetForm()
 

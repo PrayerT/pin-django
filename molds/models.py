@@ -88,18 +88,6 @@ class MoldSet(models.Model):
         result = ', '.join(missing) if missing else '无缺失'
         print(f"Resulting missing_partitions: {result}\n")
         return result
-
-    def _initialize_available_modules(self):
-        # 初始化字典，包含所有可能的 location_code，初始值为 0
-        available_modules = {}
-        
-        for key, value in self.partitions.items():
-            for i in range(1, value + 1):
-                # 生成完整的 location_code
-                location_code = f"{key}{chr(64+i)}"
-                available_modules[location_code] = 0
-        
-        return available_modules
     
     def save(self, *args, **kwargs):
         # 先确保 warning_threshold 是整数类型

@@ -14,4 +14,5 @@ urlpatterns = [
     path('edit-module/<int:module_id>/', table_views.edit_module, name='edit_module'),
     path('delete-module/<int:module_id>/', table_views.delete_module, name='delete_module'),
     path('update-all-status/', table_views.update_all_status, name='update_all_status'),
+    path('search_moldsets/', table_views.search_moldsets, name='search_moldsets'),
 ]
