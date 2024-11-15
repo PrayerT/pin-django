@@ -59,7 +59,7 @@ def search_moldsets(request):
             'code': mold_set.code,
             'name': mold_set.name,
             'location': mold_set.location,
-            'partitions': json.dumps(mold_set.partitions),  # 转为JSON字符串
+            'partitions': mold_set.partitions,  # 直接传递原始分区字母
             'available_sets': mold_set.available_sets,
             'warning_threshold': mold_set.warning_threshold,
             'status': mold_set.status,
@@ -161,6 +161,36 @@ def table_datatables(request):
         'items': items
     }
     
+    # 添加分区映射
+    PARTITION_MAPPING = {
+        'A': '上冲',
+        'B': '中模',
+        'C': '下冲',
+        'D': '芯棒',
+        'E': '整形'
+    }
+
+    mold_sets_data = []
+    for mold_set in mold_sets.object_list:
+        translated_partitions = {}
+        for partition, quantity in mold_set.partitions.items():
+            chinese_name = PARTITION_MAPPING.get(partition, '未知分区')
+            if quantity > 0:
+                translated_partitions[chinese_name] = quantity
+        mold_sets_data.append({
+            'id': mold_set.id,
+            'code': mold_set.code,
+            'name': mold_set.name,
+            'location': mold_set.location,
+            'partitions': translated_partitions,  # 使用翻译后的分区
+            'available_sets': mold_set.available_sets,
+            'warning_threshold': mold_set.warning_threshold,
+            'status': mold_set.status,
+            'person_in_charge': mold_set.person_in_charge,
+        })
+
+    context['mold_sets_data'] = mold_sets_data
+
     return render(request, 'pages/apps/datatables.html', context)
 
 def create_module(request, mold_set_id):
@@ -172,9 +202,22 @@ def create_module(request, mold_set_id):
         outbound_time = request.POST.get('outbound_time', None)
         lender = request.POST.get('lender', '')
 
-        # 获取已有模块的数量，并生成唯一编号
-        existing_modules_count = MoldModule.objects.filter(mold_set=mold_set, location_code=location_code).count() + 1
-        unique_code = f"{mold_set.code}-{location_code}-{existing_modules_count}"
+        # 获取现有模块的编号
+        existing_modules = MoldModule.objects.filter(mold_set=mold_set, location_code=location_code)
+        existing_numbers = set()
+        for module in existing_modules:
+            parts = module.unique_code.split('-')
+            if len(parts) >= 3:
+                try:
+                    number = int(parts[2])
+                    existing_numbers.add(number)
+                except ValueError:
+                    pass
+        # 查找未使用的最小正整数
+        number = 1
+        while number in existing_numbers:
+            number += 1
+        unique_code = f"{mold_set.code}-{location_code}-{number}"
 
         # 创建模块
         module = MoldModule.objects.create(
@@ -226,16 +269,23 @@ def delete(request, id):
 
 @login_required(login_url='/accounts/login/basic-login/')
 def update(request, id):
-    mold_set = MoldSet.objects.get(id=id)
-    print(mold_set.code)
+    mold_set = get_object_or_404(MoldSet, id=id)
     if request.method == 'POST':
+        # Update attributes
         for attribute, value in request.POST.items():
             if attribute == 'csrfmiddlewaretoken':
                 continue
-            if getattr(mold_set, attribute, value) is not None:
-                setattr(mold_set, attribute, value)
-        mold_set.save()
-    return redirect(request.META.get('HTTP_REFERER'))
+            setattr(mold_set, attribute, value)
+        
+        # Check for code uniqueness
+        if MoldSet.objects.filter(code=mold_set.code).exclude(id=mold_set.id).exists():
+            error_message = '该模具套装编号已存在，请选择其他编号。'
+            return JsonResponse({'success': False, 'error_message': error_message})
+        else:
+            mold_set.save()
+            return JsonResponse({'success': True})
+    else:
+        return JsonResponse({'success': False, 'error_message': '无效的请求方式。'})
 
 @login_required
 def update_all_status(request):

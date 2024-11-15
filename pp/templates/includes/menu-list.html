@@ -1,5 +1,3 @@
-{% load i18n static admin_soft %}
-
 <ul class="navbar-nav">
   <!-- 管理员菜单 -->
   {% if request.user.is_superuser %}
@@ -46,7 +44,20 @@
       </a>
       <div class="collapse" id="warehouseManagementMenu">
         <ul class="nav ms-4 ps-3">
-          <!-- 在这里添加仓库管理相关的子菜单项 -->
+          <li class="nav-item {% if 'shelf_management' in parent %}active{% endif %}">
+            <a class="nav-link" href="{% url 'shelf_management' %}">
+              <span class="nav-link-text">货架概览</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+      <div class="collapse" id="warehouseManagementMenu">
+        <ul class="nav ms-4 ps-3">
+          <li class="nav-item {% if 'inventory_dashboard' in parent %}active{% endif %}">
+            <a class="nav-link" href="{% url 'inventory_dashboard' %}">
+              <span class="nav-link-text">产品趋势</span>
+            </a>
+          </li>
         </ul>
       </div>
     </li>
@@ -62,6 +73,49 @@
       <div class="collapse" id="qualityControlMenu">
         <ul class="nav ms-4 ps-3">
           <!-- 在这里添加质检管理相关的子菜单项 -->
+        </ul>
+      </div>
+    </li>
+
+    <!-- 一级菜单：成本核算 -->
+    <li class="nav-item">
+      <a class="nav-link" data-bs-toggle="collapse" href="#costAccountingMenu" aria-controls="costAccountingMenu" role="button" aria-expanded="false">
+        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
+          <i class="ni ni-money-coins text-dark text-sm opacity-10"></i>
+        </div>
+        <span class="nav-link-text ms-1">成本核算</span>
+      </a>
+      {% comment %} <div class="collapse" id="costAccountingMenu">
+        <ul class="nav ms-4 ps-3">
+          <li class="nav-item {% if 'calculator' in parent %}active{% endif %}">
+            <a class="nav-link" href="{% url 'calculator' %}">
+              <span class="nav-link-text">计算器</span>
+            </a>
+          </li>
+        </ul>
+      </div> {% endcomment %}
+    </li>
+
+    <!-- 一级菜单：图纸管理 -->
+    <li class="nav-item">
+      <a class="nav-link" data-bs-toggle="collapse" href="#drawingManagementMenu" aria-controls="drawingManagementMenu" role="button" aria-expanded="false">
+        <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center d-flex align-items-center justify-content-center me-2">
+          <i class="ni ni-ruler-pencil text-dark text-sm opacity-10"></i>
+        </div>
+        <span class="nav-link-text ms-1">图纸管理</span>
+      </a>
+      <div class="collapse" id="drawingManagementMenu">
+        <ul class="nav ms-4 ps-3">
+          <li class="nav-item {% if 'upload_drawing' in parent %}active{% endif %}">
+            <a class="nav-link" href="{% url 'drawing_upload' %}">
+              <span class="nav-link-text">上传图纸</span>
+            </a>
+          </li>
+          <li class="nav-item {% if 'drawings_download' in parent %}active{% endif %}">
+            <a class="nav-link" href="{% url 'drawings_download' %}">
+              <span class="nav-link-text">下载图纸</span>
+            </a>
+          </li>
         </ul>
       </div>
     </li>

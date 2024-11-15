@@ -19,4 +19,7 @@ urlpatterns = [
 
     # 模糊查询产品信息的URL
     path('search-products/',views.search_products_by_number_fragment, name='search-products'),
+
+    path('shelf-management/', views.shelf_management, name='shelf_management'),
+    path('inventory/dashboard/', views.inventory_dashboard, name='inventory_dashboard'),
 ]

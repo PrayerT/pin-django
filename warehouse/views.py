@@ -4,8 +4,10 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.http import JsonResponse
 import json
-from django.db.models import Count
+from django.db.models import Count, Sum, Q, F
 from datetime import timedelta
+from .forms import ShelfSetupForm
+from django.contrib import messages
 
 def create_inventory_operation(operation_type, details):
     """创建操作记录，并记录多个产品的详情"""
@@ -451,3 +453,197 @@ def search_product_shelfs(request):
         })
     except Product.DoesNotExist:
         return JsonResponse({'status': 'error', 'message': '找不到该产品'})
+    
+
+############################################################### Django Views ##############################################
+
+from django.db.models import Prefetch
+def shelf_management(request):
+    shelves_count = Shelf.objects.count()
+
+    if shelves_count < 5:
+        if request.method == 'POST':
+            form = ShelfSetupForm(request.POST)
+            if form.is_valid():
+                rows = form.cleaned_data['rows']
+                rows_per_line = form.cleaned_data['rows_per_line']
+                cols_per_line = form.cleaned_data['cols_per_line']
+
+                existing_ids = Shelf.objects.values_list('id', flat=True)
+
+                new_shelves = []
+                for n in range(1, rows + 1):
+                    for i in range(1, rows_per_line + 1):
+                        for j in range(1, cols_per_line + 1):
+                            shelf_id = f"{n}{i}{j}"
+                            if shelf_id not in existing_ids:
+                                new_shelves.append(Shelf(id=shelf_id, max_box_capacity=100))  # 默认值
+
+                # 添加临时出库区 '000'，如果尚未存在
+                if '000' not in existing_ids:
+                    new_shelves.append(Shelf(id='000', max_box_capacity=100))  # 默认值
+
+                Shelf.objects.bulk_create(new_shelves, ignore_conflicts=True)
+                messages.success(request, f"成功创建了 {len(new_shelves)} 个货架格。")
+                return redirect('shelf_management')
+        else:
+            form = ShelfSetupForm()
+    else:
+        form = None  # 隐藏表单
+
+    # 使用 prefetch_related 预加载 ShelfProduct 数据
+    shelves = Shelf.objects.exclude(id='000').prefetch_related(
+        Prefetch('shelfproduct_set', queryset=ShelfProduct.objects.select_related('product'))
+    ).order_by('id')
+
+    # 初始化一个列表来存储每排的数据
+    warehouse_list = []
+
+    # 使用一个字典来暂存各排的数据
+    warehouse_dict = {}
+
+    for shelf in shelves:
+        try:
+            n, i, j = int(shelf.id[0]), int(shelf.id[1]), int(shelf.id[2])
+
+            # 初始化 warehouse_dict
+            warehouse_dict.setdefault(n, {})
+            warehouse_dict[n].setdefault(i, {})
+            warehouse_dict[n][i][j] = shelf
+        except (ValueError, IndexError):
+            continue  # 处理不符合格式的ID
+
+    # 现在，遍历 warehouse_dict，构建 warehouse_list
+    for n, rows in warehouse_dict.items():
+        empty_shelf_count = 0
+        # 遍历该排的所有货架，计算空货架数量
+        for i, cols in rows.items():
+            for j, shelf in cols.items():
+                if not shelf.shelfproduct_set.exists():
+                    empty_shelf_count += 1
+        # 将该排的数据加入 warehouse_list
+        warehouse_list.append({
+            'n': n,
+            'rows': rows,
+            'empty_shelf_count': empty_shelf_count,
+        })
+
+    # 按排号排序 warehouse_list
+    warehouse_list.sort(key=lambda x: x['n'])
+
+    context = {
+        'form': form,
+        'shelves_count': shelves_count,
+        'warehouse_list': warehouse_list,
+    }
+    return render(request, 'shelf_management.html', context)
+
+def inventory_dashboard(request):
+    now = timezone.now()
+    one_week_ago = now - timedelta(days=7)
+    one_month_ago = now - timedelta(days=30)
+    
+    # 1. 近一周出库最多的产品
+    top_outbound_week_qs = InventoryOperationDetail.objects.filter(
+        operation__operation_type='outbound',
+        operation__created_at__gte=one_week_ago
+    ).values('product__product_name').annotate(total_outbound=Sum('box_count')).order_by('-total_outbound')[:10]
+    
+    top_outbound_week = {
+        'labels': [item['product__product_name'] for item in top_outbound_week_qs],
+        'data': [item['total_outbound'] for item in top_outbound_week_qs]
+    }
+    
+    # 2. 近一个月出库最多的产品
+    top_outbound_month_qs = InventoryOperationDetail.objects.filter(
+        operation__operation_type='outbound',
+        operation__created_at__gte=one_month_ago
+    ).values('product__product_name').annotate(total_outbound=Sum('box_count')).order_by('-total_outbound')[:10]
+    
+    top_outbound_month = {
+        'labels': [item['product__product_name'] for item in top_outbound_month_qs],
+        'data': [item['total_outbound'] for item in top_outbound_month_qs]
+    }
+    
+    # 3. 近一周入库大于出库最多的产品
+    inbound_gt_outbound_week_qs = InventoryOperationDetail.objects.filter(
+        operation__created_at__gte=one_week_ago
+    ).values('product__product_name').annotate(
+        total_inbound=Sum('box_count', filter=Q(operation__operation_type='inbound')),
+        total_outbound=Sum('box_count', filter=Q(operation__operation_type='outbound'))
+    ).filter(total_inbound__gt=F('total_outbound')).order_by('-total_inbound')[:10]
+    
+    inbound_gt_outbound_week = {
+        'labels': [item['product__product_name'] for item in inbound_gt_outbound_week_qs],
+        'data': [item['total_inbound'] for item in inbound_gt_outbound_week_qs],
+        'outbound': [item['total_outbound'] for item in inbound_gt_outbound_week_qs]
+    }
+    
+    # 4. 近一个月入库大于出库最多的产品
+    inbound_gt_outbound_month_qs = InventoryOperationDetail.objects.filter(
+        operation__created_at__gte=one_month_ago
+    ).values('product__product_name').annotate(
+        total_inbound=Sum('box_count', filter=Q(operation__operation_type='inbound')),
+        total_outbound=Sum('box_count', filter=Q(operation__operation_type='outbound'))
+    ).filter(total_inbound__gt=F('total_outbound')).order_by('-total_inbound')[:10]
+    
+    inbound_gt_outbound_month = {
+        'labels': [item['product__product_name'] for item in inbound_gt_outbound_month_qs],
+        'data': [item['total_inbound'] for item in inbound_gt_outbound_month_qs],
+        'outbound': [item['total_outbound'] for item in inbound_gt_outbound_month_qs]
+    }
+    
+    # 5. 近一周入库小于出库的产品
+    inbound_lt_outbound_week_qs = InventoryOperationDetail.objects.filter(
+        operation__created_at__gte=one_week_ago
+    ).values('product__product_name').annotate(
+        total_inbound=Sum('box_count', filter=Q(operation__operation_type='inbound')),
+        total_outbound=Sum('box_count', filter=Q(operation__operation_type='outbound'))
+    ).filter(total_inbound__lt=F('total_outbound')).order_by('-total_outbound')[:10]
+    
+    inbound_lt_outbound_week = {
+        'labels': [item['product__product_name'] for item in inbound_lt_outbound_week_qs],
+        'data': [item['total_outbound'] for item in inbound_lt_outbound_week_qs],
+        'inbound': [item['total_inbound'] for item in inbound_lt_outbound_week_qs]
+    }
+    
+    # 6. 近一个月入库小于出库的产品
+    inbound_lt_outbound_month_qs = InventoryOperationDetail.objects.filter(
+        operation__created_at__gte=one_month_ago
+    ).values('product__product_name').annotate(
+        total_inbound=Sum('box_count', filter=Q(operation__operation_type='inbound')),
+        total_outbound=Sum('box_count', filter=Q(operation__operation_type='outbound'))
+    ).filter(total_inbound__lt=F('total_outbound')).order_by('-total_outbound')[:10]
+    
+    inbound_lt_outbound_month = {
+        'labels': [item['product__product_name'] for item in inbound_lt_outbound_month_qs],
+        'data': [item['total_outbound'] for item in inbound_lt_outbound_month_qs],
+        'inbound': [item['total_inbound'] for item in inbound_lt_outbound_month_qs]
+    }
+    
+    # 7. 库存数量小于预警值的产品
+    low_inventory_qs = Product.objects.filter(total_quantity__lt=F('warning_value')).values(
+        'product_number',
+        'product_name',
+        'total_quantity',
+        'warning_value'
+    )
+    
+    low_inventory = {
+        'labels': [item['product_name'] for item in low_inventory_qs],
+        'data': [item['total_quantity'] for item in low_inventory_qs],
+        'warning': [item['warning_value'] for item in low_inventory_qs]
+    }
+    
+    # 将所有数据封装到 context 中
+    context = {
+        'top_outbound_week': top_outbound_week,
+        'top_outbound_month': top_outbound_month,
+        'inbound_gt_outbound_week': inbound_gt_outbound_week,
+        'inbound_gt_outbound_month': inbound_gt_outbound_month,
+        'inbound_lt_outbound_week': inbound_lt_outbound_week,
+        'inbound_lt_outbound_month': inbound_lt_outbound_month,
+        'low_inventory': low_inventory,
+    }
+    
+    return render(request, 'inventory_dashboard.html', context)

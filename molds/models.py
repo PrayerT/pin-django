@@ -113,7 +113,17 @@ class MoldModule(models.Model):
     confirmed_outbound_time = models.DateTimeField(null=True, blank=True, verbose_name="确认出库时间")
     inbound_time = models.DateTimeField(null=True, blank=True, verbose_name="入库时间")
     lender = models.CharField(max_length=100, null=True, blank=True, verbose_name="出借人")
-    module_status = models.CharField(max_length=50, choices=[('available', '可用'), ('pending', '待出库'), ('outbound', '已出库'), ('damaged', '损坏')], verbose_name="模块状态")
+    module_status = models.CharField(
+        max_length=50,
+        choices=[
+            ('available', '可用'),
+            ('pending', '待出库'),
+            ('outbound', '已出库'),
+            ('damaged', '损坏'),
+            ('to_be_tested', '待检测')  # 新增状态
+        ],
+        verbose_name="模块状态"
+    )
     mold_set = models.ForeignKey(MoldSet, on_delete=models.CASCADE, related_name='modules', verbose_name="所属模具套装")
     press_counts = models.JSONField(default=list, verbose_name="压制数量")
 

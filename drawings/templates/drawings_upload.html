@@ -1,0 +1,393 @@
+{% extends "layouts/base.html" %}
+{% load static %}
+
+{% block extrastyle %}
+<link href="{% static 'assets/css/bootstrap.min.css' %}" rel="stylesheet">
+<style>
+    #dropOverlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+        color: #fff;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        z-index: 10;
+        transition: opacity 0.3s ease-in-out;
+    }
+    .card {
+        position: relative;
+        flex: 1 1 calc(50% - 20px);
+        margin: 10px;
+    }
+    .card-container {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        margin-bottom: 20px;
+    }
+    .delete-button {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        background-color: rgba(255, 0, 0, 0.8);
+        color: #fff;
+        border: none;
+        border-radius: 50%;
+        width: 30px;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+    .progress-wrapper {
+        margin-bottom: 15px;
+    }
+    .progress {
+        height: 6px;
+        width: 100%;
+    }
+    .progress-bar {
+        height: 6px;
+    }
+    .progress-percentage {
+        font-weight: bold;
+    }
+    .action-button {
+        max-width: 200px;
+    }
+    .button-group {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <h1 class="text-center mb-4">图纸上传</h1>
+
+    <!-- 提示信息 -->
+    <p class="text-center mb-4">点击上传按钮选择文件或将文件拖拽到此页面。</p>
+    <p class="text-center mb-4">可以上传单个dwg或者整个文件夹的zip压缩包。</p>
+
+    <!-- 按钮组 -->
+    <div class="button-group">
+        <button id="uploadButton" class="btn btn-primary action-button">选择文件</button>
+        <button id="confirmUploadButton" class="btn btn-success action-button" disabled>解析文件</button>
+        <button id="confirmStoreButton" class="btn btn-success action-button" disabled>存储文件</button>
+    </div>
+
+    <!-- 解析和上传进度条 -->
+    <div id="progressContainer" class="progress-wrapper" style="display: none;">
+        <div class="progress-info d-flex justify-content-between">
+            <span id="progressTypeLabel" class="text-sm font-weight-bold">进度</span>
+            <span id="progressPercentage" class="progress-percentage">0%</span>
+        </div>
+        <div class="progress">
+            <div id="progressBar" class="progress-bar bg-gradient-primary" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="width: 0%;"></div>
+        </div>
+    </div>
+
+    <!-- 展示文件的卡片容器（使用Flex布局） -->
+    <div id="fileCardsContainer" class="card-container" style="display: none;"></div>
+
+    <!-- 拖拽蒙版 -->
+    <div id="dropOverlay">
+        松开左键准备上传
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const fileCardsContainer = document.getElementById('fileCardsContainer');
+        const uploadButton = document.getElementById('uploadButton');
+        const confirmUploadButton = document.getElementById('confirmUploadButton');
+        const confirmStoreButton = document.getElementById('confirmStoreButton');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressBar = document.getElementById('progressBar');
+        const progressPercentage = document.getElementById('progressPercentage');
+        const dropOverlay = document.getElementById('dropOverlay');
+        let selectedFiles = {};
+
+        // 监听拖拽事件，使整个页面成为拖拽区域
+        document.body.addEventListener('dragenter', (event) => {
+            event.preventDefault();
+            dropOverlay.style.display = 'flex';
+            dropOverlay.style.opacity = '1';
+        });
+
+        document.body.addEventListener('dragover', (event) => {
+            event.preventDefault();
+        });
+
+        document.body.addEventListener('dragleave', (event) => {
+            if (event.target === document.body || event.target === dropOverlay) {
+                dropOverlay.style.opacity = '0';
+                setTimeout(() => {
+                    dropOverlay.style.display = 'none';
+                }, 300);
+            }
+        });
+
+        document.body.addEventListener('drop', (event) => {
+            event.preventDefault();
+            dropOverlay.style.opacity = '0';
+            setTimeout(() => {
+                dropOverlay.style.display = 'none';
+            }, 300);
+            const files = event.dataTransfer.files;
+            handleFiles(files);
+        });
+
+        // 上传按钮点击事件
+        uploadButton.addEventListener('click', () => {
+            const inputElement = document.createElement('input');
+            inputElement.type = 'file';
+            inputElement.multiple = true;
+            inputElement.onchange = (event) => {
+                const files = event.target.files;
+                handleFiles(files);
+            };
+            inputElement.click();
+        });
+
+        // 处理文件
+        function handleFiles(files) {
+            // 检查文件名规则
+            [...files].forEach(file => {
+                const fileName = file.name;
+                const nameWithoutExt = fileName.split('.')[0];
+                let folderName = '';
+                let isValid = false;
+                let isZip = fileName.toLowerCase().endsWith('.zip');
+
+                if (isZip) {
+                    // zip文件，验证文件名是否为一位大写字母+5位数字.zip
+                    if (/^[A-Z]\d{5}\.zip$/i.test(fileName)) {
+                        folderName = nameWithoutExt;
+                        isValid = true;
+                    }
+                } else {
+                    // 非zip文件，提取文件名前的6位字符（遇到'-'、'_'、空格作为分隔符）
+                    const prefixMatch = fileName.match(/^([A-Z]\d{5})[\s\-_]?.*/i);
+                    if (prefixMatch) {
+                        const prefix = prefixMatch[1];
+                        if (/^[A-Z]\d{5}$/i.test(prefix)) {
+                            folderName = prefix;
+                            isValid = true;
+                        }
+                    }
+                }
+
+                if (isValid) {
+                    selectedFiles[fileName] = {
+                        file: file,
+                        parsed: !isZip, // 非zip文件视为已解析
+                        contents: !isZip ? [fileName] : [],
+                        isZip: isZip,
+                        folderName: folderName,
+                    };
+                } else {
+                    alert(`文件名不符合规则: ${fileName}`);
+                }
+            });
+
+            updateFileCards();
+        }
+
+        // 更新卡片展示函数
+        function updateFileCards() {
+            fileCardsContainer.innerHTML = '';
+
+            let allParsed = true;
+            let hasZipFile = false;
+
+            for (const [fileName, fileData] of Object.entries(selectedFiles)) {
+                const card = document.createElement('div');
+                card.className = 'card';
+
+                card.innerHTML = `
+                    <button class="delete-button" onclick="deleteFile('${fileName}')">&times;</button>
+                    <div class="card-body">
+                        <h5 class="card-title">${fileName}</h5>
+                        <ul class="list-group list-group-flush">
+                            ${fileData.contents.length > 0
+                                ? fileData.contents.map(file => `<li class="list-group-item">${file}</li>`).join('')
+                                : '<li class="list-group-item text-muted">等待解析...</li>'}
+                        </ul>
+                    </div>
+                `;
+                fileCardsContainer.appendChild(card);
+
+                if (!fileData.parsed) {
+                    allParsed = false;
+                }
+                if (fileData.isZip) {
+                    hasZipFile = true;
+                }
+            }
+
+            if (Object.keys(selectedFiles).length === 0) {
+                fileCardsContainer.style.display = 'none';
+                confirmUploadButton.disabled = true;
+                confirmStoreButton.disabled = true;
+            } else {
+                fileCardsContainer.style.display = 'flex';
+
+                if (allParsed) {
+                    confirmUploadButton.disabled = true;
+                    confirmStoreButton.disabled = false;
+                } else {
+                    confirmUploadButton.disabled = false;
+                    confirmStoreButton.disabled = true;
+                }
+
+                // 如果没有 ZIP 文件，所有文件已解析，直接启用“存储文件”按钮
+                if (allParsed && !hasZipFile) {
+                    confirmUploadButton.disabled = true;
+                    confirmStoreButton.disabled = false;
+                }
+            }
+        }
+
+        // 删除文件
+        window.deleteFile = function(fileName) {
+            delete selectedFiles[fileName];
+            updateFileCards();
+        }
+
+        // 确认上传按钮事件 - 上传文件到服务器解析
+        confirmUploadButton.addEventListener('click', () => {
+            const formData = new FormData();
+
+            for (const fileData of Object.values(selectedFiles)) {
+                formData.append('files', fileData.file);
+            }
+
+            if (progressContainer) {
+                showProgress('解析进度');
+            }
+
+            fetch('file-upload/', {
+                method: 'POST',
+                body: formData,
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (progressContainer) {
+                    progressContainer.style.display = 'none';
+                }
+
+                // 更新卡片内容，显示解析结果
+                if (data.errors) {
+                    alert(data.errors.join('\n'));
+                } else {
+                    Object.keys(data).forEach(fileName => {
+                        if (selectedFiles[fileName]) {
+                            selectedFiles[fileName].parsed = true;
+                            selectedFiles[fileName].contents = data[fileName]; // 解析后的文件列表
+                        }
+                    });
+                    updateFileCards();
+                    confirmStoreButton.disabled = false;
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+
+            // 启动进度轮询
+            startPollingProgress();
+        });
+
+        // 确认存储按钮事件 - 存储文件到 MinIO
+        confirmStoreButton.addEventListener('click', () => {
+            const formData = new FormData();
+            for (const fileData of Object.values(selectedFiles)) {
+                formData.append('files', fileData.file);
+            }
+
+            if (progressContainer) {
+                showProgress('存储进度');
+            }
+
+            fetch('store-files/', {
+                method: 'POST',
+                body: formData,
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (progressContainer) {
+                    progressContainer.style.display = 'none';
+                }
+
+                if (data.errors) {
+                    alert(data.errors.join('\n'));
+                } else {
+                    alert('文件成功存储到 MinIO');
+                    // 重置页面状态
+                    selectedFiles = {};
+                    fileCardsContainer.style.display = 'none';
+                    confirmUploadButton.disabled = true;
+                    confirmStoreButton.disabled = true;
+                    progressBar.style.width = '0%';
+                    progressPercentage.textContent = '0%';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+
+            // 启动进度轮询
+            startPollingProgress();
+        });
+
+        // 显示进度条并启动轮询进度
+        function showProgress(label) {
+            progressContainer.style.display = 'block';
+            document.getElementById('progressTypeLabel').textContent = label;
+            updateProgressBar(0);
+        }
+
+        // 启动进度轮询
+        function startPollingProgress() {
+            let interval = setInterval(() => {
+                fetch(`get-progress/`)
+                    .then(response => response.json())
+                    .then(data => {
+                        const progress = data.progress;
+
+                        if (progress < 100) {
+                            updateProgressBar(progress);
+                        } else {
+                            clearInterval(interval);
+                            updateProgressBar(100);
+                            progressContainer.style.display = 'none';
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error fetching progress:', error);
+                    });
+            }, 500);  // 每 0.5 秒轮询一次进度
+        }
+
+        function updateProgressBar(progress) {
+            progressBar.style.width = `${progress}%`;
+            progressBar.setAttribute('aria-valuenow', progress);
+            progressPercentage.textContent = `${progress}%`;
+        }
+    });
+</script>
+{% endblock %}

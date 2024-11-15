@@ -53,7 +53,7 @@
                 <button data-bs-toggle="modal" data-bs-target="#addMoldSet" type="button" class="btn btn-primary px-3">
                     添加模具套装
                 </button>
-            </div>
+            </div>        
         </div>        
 
         <!-- 综合搜索输入框 -->
@@ -83,16 +83,10 @@
                     </form>
                 </div>
             </div>
-            
-
-            {% comment %} <div>
-                <h5>调试信息: mold_set_data</h5>
-                <pre>{{ moldset.available_sets }}</pre>
-            </div> {% endcomment %}
 
             <div class="card-body">
                 <div class="dt-responsive table-responsive">
-                    <table class="table" id="resultsTable" data-is-authenticated="{{ request.user.is_authenticated|yesno:"true,false" }}">
+                    <table class="table" id="resultsTable" data-is-authenticated="{{ request.user.is_authenticated|yesno:'true,false' }}">
                         <thead>
                             <tr>
                                 <th scope="col">序号</th>
@@ -110,7 +104,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            {% for moldset in mold_sets %}
+                            {% for moldset in mold_sets_data %}
                             <tr class="align-middle">
                                 <td>{{ forloop.counter }}</td>
                                 <td>{{ moldset.name }}</td>
@@ -119,17 +113,7 @@
                                 <td>
                                     {% for partition, quantity in moldset.partitions.items %}
                                         {% if quantity > 0 %}
-                                            {% if partition|slice:":1" == "A" %}
-                                                <div>上冲：共{{ quantity }}类</div>
-                                            {% elif partition|slice:":1" == "B" %}
-                                                <div>中模：共{{ quantity }}类</div>
-                                            {% elif partition|slice:":1" == "C" %}
-                                                <div>下冲：共{{ quantity }}类</div>
-                                            {% elif partition|slice:":1" == "D" %}
-                                                <div>芯棒：共{{ quantity }}类</div>
-                                            {% elif partition|slice:":1" == "E" %}
-                                                <div>整形：共{{ quantity }}类</div>
-                                            {% endif %}
+                                            <div>{{ partition }}：共{{ quantity }}类</div>
                                         {% endif %}
                                     {% endfor %}
                                 </td>
@@ -146,14 +130,18 @@
                                 {% if request.user.is_authenticated %}
                                     <td>
                                         <a class="btn btn-info btn-sm px-3" href="{% url 'view_module' moldset.code %}">查看模块</a>
-                                        <a data-bs-toggle="modal" data-bs-target="#editMoldSet-{{moldset.id}}" class="btn btn-primary btn-sm px-3" href="#"><i class="fas fa-edit"></i></a>
-                                        <a data-bs-toggle="modal" data-bs-target="#deleteMoldSet-{{moldset.id}}" class="btn btn-danger btn-sm px-3" href="#"><i class="fas fa-trash-alt"></i></a>
+                                        <button type="button" class="btn btn-primary btn-sm px-3" data-bs-toggle="modal" data-bs-target="#editMoldSet-{{ moldset.id }}">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-danger btn-sm px-3" data-bs-toggle="modal" data-bs-target="#deleteMoldSet" data-delete-url="{% url 'delete' moldset.id %}">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
                                     </td>
                                 {% endif %}
                             </tr>
 
                             <!-- Edit Mold Set Modal -->
-                            <div class="modal fade" id="editMoldSet-{{moldset.id}}" tabindex="-1" aria-labelledby="editMoldSetLabel" aria-hidden="true">
+                            <div class="modal fade" id="editMoldSet-{{ moldset.id }}" tabindex="-1" aria-labelledby="editMoldSetLabel" aria-hidden="true">
                                 <div class="modal-dialog modal-dialog-centered modal-xl">
                                     <div class="modal-content">
                                         <div class="modal-header">
@@ -169,35 +157,46 @@
                                             </div>
                                         </div>
                                         <div class="modal-body">
-                                            <form action="{% url 'update' moldset.id %}" method="post">
+                                            <!-- 错误消息容器 -->
+                                            <div id="edit-error-message-{{ moldset.id }}"></div>
+                                            <!-- 表单 -->
+                                            <form id="edit-moldset-form-{{ moldset.id }}">
                                                 {% csrf_token %}
                                                 
                                                 <div class="row">
-                                                    <!-- 编辑模具套装名称 -->
+                                                    <!-- 模具套装编号 -->
+                                                    <div class="col-md-6">
+                                                        <div class="form-group">
+                                                            <label for="code-{{ moldset.id }}" class="form-label">模具套装编号</label>
+                                                            <input type="text" value="{{ moldset.code }}" name="code" id="code-{{ moldset.id }}" class="form-control" required>
+                                                        </div>
+                                                    </div>
+
+                                                    <!-- 模具套装名称 -->
                                                     <div class="col-md-6">
                                                         <div class="form-group">
                                                             <label for="name-{{ moldset.id }}" class="form-label">模具套装名称</label>
                                                             <input type="text" value="{{ moldset.name }}" name="name" id="name-{{ moldset.id }}" class="form-control" required>
                                                         </div>
                                                     </div>
-                                                    
-                                                    <!-- 编辑位置 -->
+
+                                                    <!-- 位置 -->
                                                     <div class="col-md-6">
                                                         <div class="form-group">
                                                             <label for="location-{{ moldset.id }}" class="form-label">位置</label>
                                                             <input type="text" value="{{ moldset.location }}" name="location" id="location-{{ moldset.id }}" class="form-control" required>
                                                         </div>
                                                     </div>
-                                                    
-                                                    <!-- 编辑预警下限 -->
+
+                                                    <!-- 预警下限 -->
                                                     <div class="col-md-6">
                                                         <div class="form-group">
                                                             <label for="warning_threshold-{{ moldset.id }}" class="form-label">预警下限</label>
                                                             <input type="number" value="{{ moldset.warning_threshold }}" name="warning_threshold" id="warning_threshold-{{ moldset.id }}" class="form-control" required>
                                                         </div>
                                                     </div>
-                                                    
-                                                    <!-- 编辑负责人 -->
+
+                                                    <!-- 负责人 -->
                                                     <div class="col-md-6">
                                                         <div class="form-group">
                                                             <label for="person_in_charge-{{ moldset.id }}" class="form-label">负责人</label>
@@ -211,39 +210,12 @@
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div>
-                                                    <button type="submit" class="btn btn-primary">保存</button>
+                                                <div class="text-end mt-3">
+                                                    <button type="button" class="btn btn-primary save-button" data-moldset-id="{{ moldset.id }}">保存</button>
                                                 </div>
                                             </form>
                                         </div>
                                     </div>
-                                </div>
-                            </div>
-
-                            <!-- Delete Mold Set Modal -->
-                            <div class="modal fade" id="deleteMoldSet-{{moldset.id}}" tabindex="-1" aria-labelledby="deleteMoldSetLabel" aria-hidden="true">
-                                <div class="modal-dialog">
-                                <div class="modal-content">
-                                    <div class="modal-header">
-                                    <div class="d-flex justify-content-between">
-                                        <div>
-                                            <h1 class="modal-title fs-5" id="deleteMoldSetLabel">删除模具套装</h1>
-                                        </div>
-                                        <div>
-                                            <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
-                                                <i class="fas fa-times"></i>
-                                            </button>
-                                        </div>
-                                    </div>
-                                    </div>
-                                    <div class="modal-body">
-                                    <h5>确定删除这套模具？</h5>
-                                    </div>
-                                    <div class="modal-footer">
-                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
-                                    <a href="{% url "delete" moldset.id %}" class="btn btn-danger">删除</a>
-                                    </div>
-                                </div>
                                 </div>
                             </div>
 
@@ -252,6 +224,7 @@
                     </table>
                 </div>
             </div>
+
             <!-- 分页控件容器 -->
             <div id="paginationContainer">
                 {% if mold_sets.has_other_pages %}
@@ -268,7 +241,7 @@
                         {% for n in mold_sets.paginator.page_range %}
                             {% if mold_sets.number == n %}
                                 <li class="page-item active"><a class="page-link">{{ n }}</a></li>
-                            {% elif  n > mold_sets.number|add:'-3' and n < mold_sets.number|add:'3' %}
+                            {% elif n > mold_sets.number|add:'-3' and n < mold_sets.number|add:'3' %}
                                 <li class="page-item"><a class="page-link" href="?page={{n}}">{{ n }}</a></li>
                             {% endif %}
                         {% endfor %}
@@ -284,137 +257,119 @@
                 </nav>
                 {% endif %}
             </div>
-        </div>
-    </div>
 
-    <!-- Export as CSV -->
-    <div class="modal fade" id="exportCSV" tabindex="-1" aria-labelledby="exportCSVLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-xl">
-        <div class="modal-content">
-            <div class="modal-header">
-                <div class="d-flex justify-content-between">
-                    <div>
-                        <h1 class="modal-title fs-5" id="exportCSVLabel">导出表格</h1>
-                    </div>
-                    <div>
-                        {% if request.GET.order_by or request.GET.search %}
-                            {% with order_by=request.GET.order_by search=request.GET.search %}
-                                <a href="{% url 'export_csv' %}?{% if order_by %}order_by={{ order_by }}{% endif %}{% if order_by and search %}&{% endif %}{% if search %}search={{ search }}{% endif %}">
-                                    <img class="export-img" src="{% static 'assets/img/export.png' %}" alt="">
-                                </a>
-                            {% endwith %}
-                        {% else %}
-                            <a href="{% url 'export_csv' %}">
-                                <img class="export-img" src="{% static 'assets/img/export.png' %}" alt="">
-                            </a>
-                        {% endif %}
-                    </div>
-                    <div>
-                        <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
-                            <i class="fas fa-times"></i>
-                        </button>
+            <div class="modal fade" id="addMoldSet" tabindex="-1" aria-labelledby="addMoldSetLabel" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-xl">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h1 class="modal-title fs-5" id="addMoldSetLabel">添加模具套装</h1>
+                                </div>
+                                <div>
+                                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-body">
+                            <form action="{% url 'create_moldset' %}" method="post" id="moldset-form">
+                                {% csrf_token %}
+                                
+                                <!-- 模具套装名称 -->
+                                <div class="form-group mb-3">
+                                    <label for="name" class="form-label">模具套装名称</label>
+                                    <input type="text" name="name" id="name" class="form-control" required>
+                                </div>
+            
+                                <!-- 模具套装编号 -->
+                                <div class="form-group mb-3">
+                                    <label for="code" class="form-label">模具套装编号</label>
+                                    <input type="text" name="code" id="code" class="form-control" required>
+                                </div>
+            
+                                <!-- 预警下限 -->
+                                <div class="form-group mb-3">
+                                    <label for="warning_threshold" class="form-label">预警下限</label>
+                                    <input type="number" name="warning_threshold" id="warning_threshold" class="form-control" value="0" required>
+                                </div>
+            
+                                <!-- 负责人 -->
+                                <div class="form-group mb-3">
+                                    <label for="person_in_charge" class="form-label">负责人</label>
+                                    <select class="form-control" name="person_in_charge" id="person_in_charge" placeholder="选择负责人">
+                                        <option value="黄振荣，施耀辉">黄振荣，施耀辉</option>
+                                        <option value="周洪健">周洪健</option>
+                                        <option value="陆李铭">陆李铭</option>
+                                        <option value="陆水春">陆水春</option>
+                                        <option value="未定" selected>未定</option>
+                                    </select>
+                                </div>
+            
+                                <!-- 位置 -->
+                                <div class="form-group mb-3">
+                                    <label for="location" class="form-label">位置</label>
+                                    <input type="text" name="location" id="location" class="form-control" required>
+                                </div>
+            
+                                <!-- 分区管理 -->
+                                <div class="form-group mb-3">
+                                    <label class="form-label">分区</label>
+                                    <input type="hidden" id="id_partitions" name="partitions">
+                                    <table class="table table-bordered">
+                                        <thead>
+                                            <tr>
+                                                <th>分区名称</th>
+                                                <th>分区数量</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="partitions-table">
+                                            <tr>
+                                                <td>上冲</td>
+                                                <td><input type="number" class="form-control partition-quantity" name="partition_a" value="0" min="0" data-prefix="A"></td>
+                                            </tr>
+                                            <tr>
+                                                <td>中模</td>
+                                                <td><input type="number" class="form-control partition-quantity" name="partition_b" value="0" min="0" data-prefix="B"></td>
+                                            </tr>
+                                            <tr>
+                                                <td>下冲</td>
+                                                <td><input type="number" class="form-control partition-quantity" name="partition_c" value="0" min="0" data-prefix="C"></td>
+                                            </tr>
+                                            <tr>
+                                                <td>芯棒</td>
+                                                <td><input type="number" class="form-control partition-quantity" name="partition_d" value="0" min="0" data-prefix="D"></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+            
+                                <div class="text-end">
+                                    <button type="submit" class="btn btn-primary">添加</button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>
-            <div class="modal-body">
-            {% include "includes/items-table.html" with items=mold_sets %}
-            </div>
-        </div>
-        </div>
-    </div>
 
-    <!-- Add Mold Set Modal -->
-    <div class="modal fade" id="addMoldSet" tabindex="-1" aria-labelledby="addMoldSetLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-xl">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <h1 class="modal-title fs-5" id="addMoldSetLabel">添加模具套装</h1>
+            <!-- 删除模具套装的全局模态框 -->
+            <div class="modal fade" id="deleteMoldSet" tabindex="-1" aria-labelledby="deleteMoldSetLabel" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h1 class="modal-title fs-5" id="deleteMoldSetLabel">删除模具套装</h1>
+                            <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
-                        <div>
-                            <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Close">
-                                <i class="fas fa-times"></i>
-                            </button>
+                        <div class="modal-body">
+                            <p>确定要删除该模具套装吗？</p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                            <a href="#" id="confirmDeleteButton" class="btn btn-danger">删除</a>
                         </div>
                     </div>
-                </div>
-                <div class="modal-body">
-                    <form action="{% url 'create_moldset' %}" method="post" id="moldset-form">
-                        {% csrf_token %}
-                        
-                        <!-- 模具套装名称 -->
-                        <div class="form-group mb-3">
-                            <label for="name" class="form-label">模具套装名称</label>
-                            <input type="text" name="name" id="name" class="form-control" required>
-                        </div>
-
-                        <!-- 模具套装编号 -->
-                        <div class="form-group mb-3">
-                            <label for="code" class="form-label">模具套装编号</label>
-                            <input type="text" name="code" id="code" class="form-control" required>
-                        </div>
-
-                        <!-- 预警下限 -->
-                        <div class="form-group mb-3">
-                            <label for="warning_threshold" class="form-label">预警下限</label>
-                            <input type="number" name="warning_threshold" id="warning_threshold" class="form-control" value="0" required>
-                        </div>
-
-                        <!-- 负责人 -->
-                        <div class="form-group mb-3">
-                            <label for="person_in_charge" class="form-label">负责人</label>
-                            <select class="form-control" name="person_in_charge" id="person_in_charge" placeholder="选择负责人">
-                                <option value="黄振荣，施耀辉">黄振荣，施耀辉</option>
-                                <option value="周洪健">周洪健</option>
-                                <option value="陆李铭">陆李铭</option>
-                                <option value="陆水春">陆水春</option>
-                                <option value="未定" selected>未定</option>
-                            </select>
-                        </div>
-
-                        <!-- 位置 -->
-                        <div class="form-group mb-3">
-                            <label for="location" class="form-label">位置</label>
-                            <input type="text" name="location" id="location" class="form-control" required>
-                        </div>
-
-                        <!-- 分区管理 -->
-                        <div class="form-group mb-3">
-                            <label class="form-label">分区</label>
-                            <input type="hidden" id="id_partitions" name="partitions">
-                            <table class="table table-bordered">
-                                <thead>
-                                    <tr>
-                                        <th>分区名称</th>
-                                        <th>分区数量</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="partitions-table">
-                                    <tr>
-                                        <td>上冲</td>
-                                        <td><input type="number" class="form-control partition-quantity" name="partition_a" value="0" min="0" data-prefix="A"></td>
-                                    </tr>
-                                    <tr>
-                                        <td>中模</td>
-                                        <td><input type="number" class="form-control partition-quantity" name="partition_b" value="0" min="0" data-prefix="B"></td>
-                                    </tr>
-                                    <tr>
-                                        <td>下冲</td>
-                                        <td><input type="number" class="form-control partition-quantity" name="partition_c" value="0" min="0" data-prefix="C"></td>
-                                    </tr>
-                                    <tr>
-                                        <td>芯棒</td>
-                                        <td><input type="number" class="form-control partition-quantity" name="partition_d" value="0" min="0" data-prefix="D"></td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div class="text-end">
-                            <button type="submit" class="btn btn-primary">添加</button>
-                        </div>
-                    </form>
                 </div>
             </div>
         </div>
@@ -427,36 +382,39 @@
 <!-- 页面特定的脚本 -->
 <script>
     function getPageItems(selectObject) {
-      var value = selectObject.value;
-    
-      fetch('/tables/create-page-items/', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          'X-CSRFToken': '{{ csrf_token }}',
-        },
-        body: `items=${value}`
-      })
-      .then(response => {
-        location.reload()
-      })
+        var value = selectObject.value;
+
+        fetch('/tables/create-page-items/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': '{{ csrf_token }}',
+            },
+            body: `items=${value}`
+        })
+        .then(response => {
+            location.reload();
+        });
     }
 </script>
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        // 更新分区数据到隐藏的input
-        document.getElementById('moldset-form').addEventListener('submit', function () {
-            const partitions = {};
-            document.querySelectorAll('.partition-quantity').forEach(input => {
-                const prefix = input.getAttribute('data-prefix');  // A, B, C, D
-                const quantity = parseInt(input.value, 10);
-                if (quantity > 0) {
-                    partitions[prefix] = quantity;
-                }
+        // 更新分区数据到隐藏的 input
+        const moldsetForm = document.getElementById('moldset-form');
+        if (moldsetForm) {
+            moldsetForm.addEventListener('submit', function () {
+                const partitions = {};
+                document.querySelectorAll('.partition-quantity').forEach(input => {
+                    const prefix = input.getAttribute('data-prefix');  // A, B, C, D
+                    const quantity = parseInt(input.value, 10);
+                    if (quantity > 0) {
+                        partitions[prefix] = quantity;
+                    }
+                });
+                document.getElementById('id_partitions').value = JSON.stringify(partitions);
             });
-            document.getElementById('id_partitions').value = JSON.stringify(partitions);
-        });
+        }
     });
 </script>
 
@@ -476,10 +434,58 @@
                 }
             });
         });
+
+        // 获取 CSRF token 函数
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                let cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    let cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        let csrftoken = getCookie('csrftoken');
+
+        // 保存按钮点击事件处理
+        $('.save-button').on('click', function() {
+            let moldsetId = $(this).data('moldset-id');
+            let form = $('#edit-moldset-form-' + moldsetId);
+            let url = "{% url 'update' 0 %}".replace('0', moldsetId);
+            let formData = form.serialize();
+            $('#edit-error-message-' + moldsetId).html('');
+            let saveButton = $(this);
+            saveButton.prop('disabled', true).text('保存中...');
+
+            $.ajax({
+                type: 'POST',
+                url: url,
+                data: formData,
+                headers: { 'X-CSRFToken': csrftoken },
+                success: function(response) {
+                    if (response.success) {
+                        $('#editMoldSet-' + moldsetId).modal('hide');
+                        location.reload();
+                    } else {
+                        $('#edit-error-message-' + moldsetId).html('<div class="alert alert-danger text-white" role="alert">' + response.error_message + '</div>');
+                        saveButton.prop('disabled', false).text('保存');
+                    }
+                },
+                error: function() {
+                    $('#edit-error-message-' + moldsetId).html('<div class="alert alert-danger text-white" role="alert">更新过程中发生错误，请稍后重试。</div>');
+                    saveButton.prop('disabled', false).text('保存');
+                }
+            });
+        });
     });
 </script>
 
-<!-- 实时搜索功能的JavaScript -->
+<!-- 实时搜索功能的 JavaScript -->
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const searchInput = document.getElementById('searchInput');
@@ -488,7 +494,7 @@
         const paginationContainer = document.getElementById('paginationContainer');
         const resultsTable = document.getElementById('resultsTable');
         const isAuthenticated = resultsTable.dataset.isAuthenticated === 'true'; // 布尔值
-    
+
         // Debounce 函数，限制请求频率
         function debounce(func, delay) {
             let timeout;
@@ -497,11 +503,11 @@
                 timeout = setTimeout(() => func.apply(this, args), delay);
             };
         }
-    
+
         // 定义搜索函数
         const performSearch = debounce(function(page = 1) {
             const query = searchInput.value.trim();
-    
+
             if (query !== '') {
                 // 显示加载指示器
                 loadingIndicator.style.display = 'block';
@@ -513,7 +519,7 @@
                 // 显示分页控件
                 paginationContainer.style.display = 'block';
             }
-    
+
             // 发送 AJAX 请求
             fetch("{% url 'search_moldsets' %}?q=" + encodeURIComponent(query) + '&page=' + page, {
                 method: 'GET',
@@ -523,45 +529,37 @@
             })
             .then(response => response.json())
             .then(data => {
-                if (query !== '') {
-                    // 隐藏分页控件
-                    paginationContainer.style.display = 'none';
-                } else {
-                    // 显示分页控件
-                    paginationContainer.style.display = 'block';
-                }
-    
                 // 隐藏加载指示器
                 loadingIndicator.style.display = 'none';
-    
+
                 // 清空当前表格内容
                 resultsTableBody.innerHTML = '';
-    
+
                 if (data.mold_sets.length > 0) {
                     data.mold_sets.forEach(function(mold_set, index) {
                         const row = document.createElement('tr');
                         row.classList.add('align-middle');
-    
+
                         // 序号
                         const seqCell = document.createElement('td');
                         seqCell.textContent = (page - 1) * 10 + index + 1; // 根据每页10条计算序号
                         row.appendChild(seqCell);
-    
+
                         // 名称
                         const nameCell = document.createElement('td');
                         nameCell.textContent = mold_set.name;
                         row.appendChild(nameCell);
-    
+
                         // 编号
                         const codeCell = document.createElement('td');
                         codeCell.textContent = mold_set.code;
                         row.appendChild(codeCell);
-    
+
                         // 位置
                         const locationCell = document.createElement('td');
                         locationCell.textContent = mold_set.location;
                         row.appendChild(locationCell);
-    
+
                         // 分区
                         const partitionCell = document.createElement('td');
                         if (mold_set.partitions) {
@@ -595,17 +593,17 @@
                             }
                         }
                         row.appendChild(partitionCell);
-    
+
                         // 可用套数
                         const availableSetsCell = document.createElement('td');
                         availableSetsCell.textContent = mold_set.available_sets;
                         row.appendChild(availableSetsCell);
-    
+
                         // 预警下限
                         const warningThresholdCell = document.createElement('td');
                         warningThresholdCell.textContent = mold_set.warning_threshold;
                         row.appendChild(warningThresholdCell);
-    
+
                         // 状态
                         const statusCell = document.createElement('td');
                         if (mold_set.status === 'enough') {
@@ -620,23 +618,23 @@
                             statusCell.appendChild(span);
                         }
                         row.appendChild(statusCell);
-    
+
                         // 负责人
                         const personCell = document.createElement('td');
                         personCell.textContent = mold_set.person_in_charge;
                         row.appendChild(personCell);
-    
+
                         // 操作
                         if (isAuthenticated) {
                             const actionCell = document.createElement('td');
-    
+
                             // 查看模块按钮
                             const viewBtn = document.createElement('a');
                             viewBtn.classList.add('btn', 'btn-info', 'btn-sm', 'px-3');
                             viewBtn.href = `view_module/${mold_set.code}/`;
                             viewBtn.textContent = '查看模块';
                             actionCell.appendChild(viewBtn);
-    
+
                             // 编辑按钮
                             const editBtn = document.createElement('button');
                             editBtn.classList.add('btn', 'btn-primary', 'btn-sm', 'px-3', 'ms-2');
@@ -644,18 +642,19 @@
                             editBtn.setAttribute('data-bs-target', `#editMoldSet-${mold_set.id}`);
                             editBtn.innerHTML = '<i class="fas fa-edit"></i>';
                             actionCell.appendChild(editBtn);
-    
+
                             // 删除按钮
                             const deleteBtn = document.createElement('button');
                             deleteBtn.classList.add('btn', 'btn-danger', 'btn-sm', 'px-3', 'ms-2');
                             deleteBtn.setAttribute('data-bs-toggle', 'modal');
-                            deleteBtn.setAttribute('data-bs-target', `#deleteMoldSet-${mold_set.id}`);
+                            deleteBtn.setAttribute('data-bs-target', `#deleteMoldSet`);
+                            deleteBtn.setAttribute('data-delete-url', `delete/${mold_set.id}/`);
                             deleteBtn.innerHTML = '<i class="fas fa-trash-alt"></i>';
                             actionCell.appendChild(deleteBtn);
-    
+
                             row.appendChild(actionCell);
                         }
-    
+
                         resultsTableBody.appendChild(row);
                     });
                 } else {
@@ -679,6 +678,18 @@
         // 监听输入事件
         searchInput.addEventListener('input', function() {
             performSearch();
+        });
+    });
+</script>
+
+<script>
+    // 更新全局删除模态框的删除链接
+    document.addEventListener('DOMContentLoaded', function () {
+        $('#deleteMoldSet').on('show.bs.modal', function (event) {
+            var button = $(event.relatedTarget); // 触发模态框的按钮
+            var deleteUrl = button.data('delete-url'); // 获取数据删除URL
+            var modal = $(this);
+            modal.find('#confirmDeleteButton').attr('href', deleteUrl);
         });
     });
 </script>

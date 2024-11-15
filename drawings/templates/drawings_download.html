@@ -1,0 +1,105 @@
+{% extends "layouts/base.html" %}
+{% load static %}
+
+{% block extrastyle %}
+<link href="{% static 'assets/css/bootstrap.min.css' %}" rel="stylesheet">
+<style>
+    .card {
+        margin-top: 20px;
+    }
+    .btn {
+        margin-right: 5px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <h1 class="text-center mb-4">图纸下载</h1>
+
+    <!-- 搜索输入框 -->
+    <div class="input-group mb-3">
+        <input type="text" class="form-control" placeholder="请输入文件名进行搜索" aria-label="Search term" aria-describedby="button-addon2" id="searchInput">
+        <button class="btn btn-outline-primary mb-0" type="button" id="button-addon2">搜索</button>
+    </div>
+
+    <!-- 搜索结果显示的卡片 -->
+    <div id="resultCard" class="card" style="display: none;">
+        <div class="card-body">
+            <h5 class="card-title">搜索结果</h5>
+            <div class="table-responsive">
+                <table class="table align-items-center mb-0">
+                    <thead>
+                        <tr>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">文件名</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">大小</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">更新时间</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultTableBody">
+                        <!-- 文件信息将动态加载到这里 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const searchInput = document.getElementById('searchInput');
+    const searchButton = document.getElementById('button-addon2');
+    const resultCard = document.getElementById('resultCard');
+    const resultTableBody = document.getElementById('resultTableBody');
+
+    // 搜索功能
+    function performSearch() {
+        const searchTerm = searchInput.value.trim();
+        if (searchTerm === '') {
+            alert('请输入搜索关键字');
+            return;
+        }
+
+        fetch(`search-files/?query=${encodeURIComponent(searchTerm)}`)
+            .then(response => response.json())
+            .then(data => {
+                resultTableBody.innerHTML = '';
+                if (data.length > 0) {
+                    data.forEach(file => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${file.name}</td>
+                            <td>${(file.size / 1024).toFixed(2)} KB</td>
+                            <td>${new Date(file.last_modified).toLocaleString()}</td>
+                            <td>
+                                <button type="button" class="btn bg-gradient-primary" onclick="downloadFile('${file.name}')">下载</button>
+                            </td>
+                        `;
+                        resultTableBody.appendChild(row);
+                    });
+                    resultCard.style.display = 'block';
+                } else {
+                    alert('未找到相关文件');
+                    resultCard.style.display = 'none';
+                }
+            })
+            .catch(error => alert('搜索过程中出现错误，请稍后重试。'));
+    }
+
+    // 下载文件
+    window.downloadFile = function(filename) {
+        window.location.href = `download-file/?filename=${encodeURIComponent(filename)}`;
+    };
+
+    searchButton.addEventListener('click', performSearch);
+    searchInput.addEventListener('keypress', (event) => {
+        if (event.key === 'Enter') {
+            performSearch();
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,19 +1,21 @@
+from datetime import timedelta
 from django.db import models
 from molds.models import MoldSet
 from django.utils import timezone
 
 class Shelf(models.Model):
-    code = models.CharField(max_length=3, unique=True, verbose_name="货架格编号")
+    id = models.CharField(max_length=10, primary_key=True, verbose_name="货架格编号")
     max_box_capacity = models.PositiveIntegerField(verbose_name="每格最大箱数")
 
     def __str__(self):
-        return f"Shelf {self.code}"
+        return f"Shelf {self.id}"
 
 class Product(models.Model):
     product_number = models.CharField(max_length=100, unique=True, verbose_name="产品编号")
     product_name = models.CharField(max_length=100, verbose_name="产品名称")
     mold_set = models.ForeignKey(MoldSet, on_delete=models.CASCADE, verbose_name="模具套装")
     total_quantity = models.PositiveIntegerField(default=0, verbose_name="总数量")
+    warning_value = models.PositiveIntegerField(default=0, verbose_name="库存预警值")
     
     # 检验标准
     hardness_standard = models.FloatField(null=True, blank=True, verbose_name="硬度标准")
@@ -62,5 +64,5 @@ class InventoryOperationDetail(models.Model):
     total_quantity = models.PositiveIntegerField(verbose_name="货架总数")  # 在该货架上的总物品数
 
     def __str__(self):
-        return f"{self.product.product_number} - {self.shelf.code} ({self.box_count} boxes)"
+        return f"{self.product.product_number} - {self.shelf.id} ({self.box_count} boxes)"
 

@@ -93,7 +93,7 @@ def create_moldset(request):
 @login_required
 def view_module(request, module_code):
     mold_set = get_object_or_404(MoldSet, code=module_code)
-    modules = MoldModule.objects.filter(mold_set=mold_set)
+    modules = MoldModule.objects.filter(mold_set=mold_set).order_by('unique_code')
     print('Modules:', modules)
 
     all_location_labels = generate_all_location_labels(mold_set.partitions)
@@ -244,6 +244,37 @@ def employee_operations(request):
             'total_press_count': total_press_count,
         })
 
+    # 获取所有状态为 'to_be_tested' 的模块
+    to_be_tested_modules = MoldModule.objects.filter(module_status='to_be_tested')
+
+    # 创建待检测操作数据
+    to_be_tested_operation_data = []
+    for module in to_be_tested_modules:
+        operation_time = module.inbound_time
+        mold_code = module.mold_set.code
+        formatted_unique_code = format_unique_code(module)
+        total_press_count = sum(module.press_counts) if module.press_counts else 0
+
+        # 计算检测时长（单位：小时）
+        testing_duration_td = timezone.now() - module.inbound_time
+        testing_duration = round(testing_duration_td.total_seconds() / 3600, 1)
+
+        # 判断是否超过24小时
+        exceeds_24_hours = testing_duration > 24
+
+        to_be_tested_operation_data.append({
+            'operation_time': operation_time,  # datetime 对象
+            'mold_code': mold_code,
+            'module_unique_code': formatted_unique_code,
+            'total_press_count': total_press_count,
+            'module_id': module.id,  # 添加模块ID
+            'testing_duration': testing_duration,
+            'exceeds_24_hours': exceeds_24_hours
+        })
+
+    # 按是否超过24小时排序，使超过24小时的记录排在前面
+    to_be_tested_operation_data.sort(key=lambda x: x['exceeds_24_hours'], reverse=True)
+
     # 分页设置，每页25条记录
     paginator_pending = Paginator(pending_operations, 25)
     paginator_all = Paginator(operation_records, 25)
@@ -362,6 +393,7 @@ def employee_operations(request):
         'pending_operation_data': pending_operation_data,
         'all_operation_data': all_operation_data,
         'damage_operation_data': damage_operation_data,  # 添加报损操作数据到上下文
+        'to_be_tested_operation_data': to_be_tested_operation_data,  # 添加待检测操作数据到上下文
         'pending_operations_page': pending_operations_page,
         'all_operations_page': all_operations_page,
         'damage_operations_page': damage_operations_page,  # 添加报损操作分页到上下文
@@ -378,22 +410,15 @@ def inbound_operation(request):
         mold_set = MoldSet.objects.get(code=mold_set_code)
         modules = MoldModule.objects.filter(id__in=module_ids)
         
-        # 创建操作记录并关联多个模块
-        operation_record = OperationRecord.objects.create(
-            operation_type='inbound',
-            operator=request.user,
-            mold=mold_set,
-            status='已入库'
-        )
-        operation_record.mold_modules.set(modules)  # 设置关联的多个模块
-        
-        # 更新模块状态为 'available' 并设置入库时间
+        # 更新模块的压制次数，并设置入库时间
         for module in modules:
-            module.module_status = 'available'
-            module.inbound_time = timezone.now()
             module.press_counts.append(press_count)
+            module.inbound_time = timezone.now()
+            module.module_status = 'to_be_tested'  # 更新状态为待检测
             module.save()
 
+        # 不在此处创建操作记录，操作记录由完检入库或完检报损时创建
+        
         mold_set.need_refresh = True
         mold_set.save()
         
@@ -581,7 +606,7 @@ def repair_inbound(request, module_unique_code):
 
     # 创建修补入库的操作记录
     operation_record = OperationRecord.objects.create(
-        operation_type='repair_inbound',  # 使用合适的操作类型
+        operation_type='repair_inbound',  # 使用合适的操���类型
         operator=request.user,
         mold=module.mold_set,
         status='已修补入库',
@@ -798,3 +823,39 @@ def error_500(request, exception=None):
 def logout_view(request):
     logout(request)
     return redirect('basic_login')
+
+@login_required
+def test_module_pass(request, module_id):
+    module = get_object_or_404(MoldModule, id=module_id)
+    module.module_status = 'available'
+    module.save()
+
+    # 创建操作记录，使用已有的 operation_type 'inbound'
+    operation_record = OperationRecord.objects.create(
+        operation_type='inbound',
+        operator=request.user,
+        mold=module.mold_set,
+        status='检测通过',
+        operation_time=timezone.now()
+    )
+    operation_record.mold_modules.set([module])
+
+    return redirect('employee_operations')
+
+@login_required
+def test_module_fail(request, module_id):
+    module = get_object_or_404(MoldModule, id=module_id)
+    module.module_status = 'damaged'
+    module.save()
+
+    # 创建操作记录，使用已有的 operation_type 'damage_report'
+    operation_record = OperationRecord.objects.create(
+        operation_type='damage_report',
+        operator=request.user,
+        mold=module.mold_set,
+        status='检测未通过',
+        operation_time=timezone.now()
+    )
+    operation_record.mold_modules.set([module])
+
+    return redirect('employee_operations')

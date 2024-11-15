@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'check',
     'warehouse',
     'corsheaders',
+    'drawings',
 
     'allauth',
     'allauth.account',
@@ -173,3 +174,18 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+MINIO_ENDPOINT = '127.0.0.1:9000'
+MINIO_ACCESS_KEY = 'minioadmin'
+MINIO_SECRET_KEY = 'minioadmin'
+MINIO_USE_SSL = False
+MINIO_BUCKET_NAME = 'drawings'
+TEMP_UPLOAD_DIR = os.path.join(BASE_DIR, 'temp_uploads')
+
+# 确保您已经配置了 Celery
+CELERY_BROKER_URL = 'redis://localhost:6379/0'
+CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = 'Asia/Shanghai'

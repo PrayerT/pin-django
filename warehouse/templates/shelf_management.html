@@ -1,0 +1,158 @@
+{% extends "layouts/base.html" %}
+{% load static %}
+
+{% block extrastyle %}
+<link rel="stylesheet" href="{% static 'assets/fontawesome/css/all.min.css' %}">
+<link rel="stylesheet" href="{% static 'assets/css/bootstrap.min.css' %}">
+<style>
+    /* 整体容器样式 */
+    .warehouse-container {
+        margin-top: 50px;
+    }
+
+    /* 手风琴按钮样式 */
+    .accordion-button {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 1.5rem;
+        font-weight: bold;
+    }
+
+    .empty-shelf-count {
+        font-size: 1rem;
+        font-weight: normal;
+        color: #888;
+        margin-left: 10px;
+    }
+
+    /* 货架卡片样式 */
+    .shelf-card {
+        width: 250px;
+        margin: 10px;
+        border: none;
+        border-radius: 10px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .shelf-card .card-body {
+        padding: 15px;
+    }
+
+    .shelf-card .card-title {
+        font-size: 1rem;
+        font-weight: bold;
+    }
+
+    .shelf-card .product-info {
+        font-size: 0.9rem;
+        color: #555;
+        margin-bottom: 10px;
+    }
+
+    .shelf-card .no-product {
+        color: #888;
+        font-style: italic;
+    }
+
+    /* 调整折叠内容的过渡效果 */
+    .collapse {
+        transition: all 0.3s ease-in-out;
+    }
+</style>
+{% endblock extrastyle %}
+
+{% block content %}
+<div class="container warehouse-container">
+    <h2 class="mb-4">货架管理</h2>
+
+    {% if form %}
+        <!-- 表单代码保持不变 -->
+        <div class="card mb-4" id="form-card">
+            <div class="card-header">
+                定义货架排数、行数和列数
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="row">
+                        <div class="col-md-4">
+                            {{ form.rows.label_tag }}
+                            {{ form.rows }}
+                        </div>
+                        <div class="col-md-4">
+                            {{ form.rows_per_line.label_tag }}
+                            {{ form.rows_per_line }}
+                        </div>
+                        <div class="col-md-4">
+                            {{ form.cols_per_line.label_tag }}
+                            {{ form.cols_per_line }}
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary mt-3">确定</button>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if shelves_count >= 5 %}
+        <h4>仓库内容展示</h4>
+        <div class="accordion" id="warehouseAccordion">
+            {% for item in warehouse_list %}
+                <div class="accordion-item mb-3">
+                    <h2 class="accordion-header" id="heading{{ item.n }}">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ item.n }}" aria-expanded="false" aria-controls="collapse{{ item.n }}">
+                            第 {{ item.n }} 排
+                            <span class="empty-shelf-count">
+                                （空货架：{{ item.empty_shelf_count }} 个）
+                            </span>
+                        </button>
+                    </h2>
+                    <div id="collapse{{ item.n }}" class="accordion-collapse collapse" aria-labelledby="heading{{ item.n }}" data-bs-parent="#warehouseAccordion">
+                        <div class="accordion-body">
+                            <div class="shelf-row d-flex flex-wrap">
+                                {% for i, cols in item.rows.items %}
+                                    {% for j, shelf in cols.items %}
+                                        <div class="shelf-card card">
+                                            <div class="card-body">
+                                                <!-- 货架编号 -->
+                                                <h5 class="card-title">货架编号：{{ shelf.id }}</h5>
+
+                                                <!-- 产品信息 -->
+                                                {% for shelf_product in shelf.shelfproduct_set.all|slice:":2" %}
+                                                    <div class="product-info">
+                                                        <strong>产品名称：</strong>{{ shelf_product.product.product_name }}<br>
+                                                        <strong>产品编号：</strong>{{ shelf_product.product.product_number }}<br>
+                                                        <strong>箱数：</strong>{{ shelf_product.box_count }}<br>
+                                                        <strong>入库日期：</strong>{{ shelf_product.inbound_time|date:"Y-m-d" }}
+                                                    </div>
+                                                {% empty %}
+                                                    <p class="no-product">该货架暂无存放产品。</p>
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <!-- 显示消息 -->
+    {% if messages %}
+        <div class="mt-3">
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<!-- Bootstrap 5 JS -->
+<script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
+{% endblock extra_js %}
