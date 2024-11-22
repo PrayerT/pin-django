@@ -36,8 +36,8 @@ class MoldSet(models.Model):
         # 初始化所有预期的 location_code，初始值为 0
         available_modules = self._initialize_available_modules()
         
-        # 统计每个 location_code 中可用的模块数
-        for module in self.modules.filter(module_status='available'):
+        # 统计每个 location_code 中可用的模块数，排除损坏的模块
+        for module in self.modules.exclude(module_status='damaged'):
             location_code = module.location_code
             if location_code in available_modules:
                 available_modules[location_code] += 1
@@ -69,8 +69,8 @@ class MoldSet(models.Model):
         
         print(f"Initial available_modules: {available_modules}")
 
-        # 统计每个分区的可用模块数
-        for module in self.modules.filter(module_status='available'):
+        # 统计每个分区的可用模块数，排除损坏的模块
+        for module in self.modules.exclude(module_status='damaged'):
             location_code = module.location_code
             if location_code in available_modules:
                 available_modules[location_code] += 1
@@ -143,4 +143,3 @@ class OperationRecord(models.Model):
 
     def __str__(self):
         return f"{self.operation_type} - {self.mold_module.unique_code}"
-

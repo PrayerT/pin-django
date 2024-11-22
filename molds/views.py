@@ -405,7 +405,7 @@ def inbound_operation(request):
     if request.method == 'POST':
         mold_set_code = request.POST['mold_set_code']
         module_ids = request.POST.getlist('modules')
-        press_count = int(request.POST['press_count'])
+        press_count = int(request.POST.get('press_count', 0))  # 修改获取方式
         
         mold_set = MoldSet.objects.get(code=mold_set_code)
         modules = MoldModule.objects.filter(id__in=module_ids)
@@ -549,7 +549,7 @@ def damage_report_operation(request):
     if request.method == 'POST':
         mold_set_code = request.POST['mold_set_code']
         module_ids = request.POST.getlist('modules')
-        press_count = int(request.POST['press_count'])
+        press_count = int(request.POST.get('press_count', 0))  # 修改获取方式
         
         mold_set = MoldSet.objects.get(code=mold_set_code)
         modules = MoldModule.objects.filter(id__in=module_ids)
@@ -606,7 +606,7 @@ def repair_inbound(request, module_unique_code):
 
     # 创建修补入库的操作记录
     operation_record = OperationRecord.objects.create(
-        operation_type='repair_inbound',  # 使用合适的操���类型
+        operation_type='repair_inbound',  # 使用合适的操作类型
         operator=request.user,
         mold=module.mold_set,
         status='已修补入库',

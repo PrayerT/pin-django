@@ -594,18 +594,26 @@
 
     // 检查报损表单的有效性
     function checkDamageFormValidity() {
-        const moldSetCode = document.getElementById('moldSetCodeDamage').value;
+        const moldSetCode = document.getElementById('moldSetCodeDamage').value.trim();
         const modules = document.querySelectorAll('#damageModuleContainer input[type="checkbox"]:checked');
-        const pressCount = document.getElementById('damagePressCount').value;
+        const pressCount = document.getElementById('damagePressCount').value.trim();
         const saveButton = document.getElementById('damageSaveButton');
+        
+        // 将 pressCount 转换为数字
+        const pressCountNumber = Number(pressCount);
+        
+        // 检查 pressCount 是否为非负数
+        const isPressCountValid = pressCount !== '' && !isNaN(pressCountNumber) && pressCountNumber >= 0;
         
         console.log('Checking damage form validity:', {
             moldSetCodeLength: moldSetCode.length,
             modulesChecked: modules.length,
-            pressCountNotEmpty: pressCount > 0
+            pressCountNotEmpty: pressCount !== '',
+            pressCountValid: isPressCountValid
         });
         
-        saveButton.disabled = !(moldSetCode.length != 0 && modules.length > 0 && pressCount > 0);
+        // 只有当所有条件都满足时，启用保存按钮
+        saveButton.disabled = !(moldSetCode.length != 0 && modules.length > 0 && isPressCountValid);
     }
 
     // 为每个表单的输入字段添加事件监听
