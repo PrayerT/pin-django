@@ -143,4 +143,3 @@ class OperationRecord(models.Model):
 
     def __str__(self):
         return f"{self.operation_type} - {self.mold_module.unique_code}"
-

@@ -26,7 +26,7 @@ SECRET_KEY = 'django-insecure-change-me-in-production'
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['localhost']
+ALLOWED_HOSTS = ['prayer.local']
 
 LOGIN_REDIRECT_URL = '/molds/dashboard/'
 LOGIN_URL = '/molds/login/basic-login/'
@@ -176,8 +176,8 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 MINIO_ENDPOINT = '127.0.0.1:9000'
-MINIO_ACCESS_KEY = 'minioadmin'
-MINIO_SECRET_KEY = 'minioadmin'
+MINIO_ACCESS_KEY = 'YOUR_MINIO_KEY'
+MINIO_SECRET_KEY = 'YOUR_MINIO_KEY'
 MINIO_USE_SSL = False
 MINIO_BUCKET_NAME = 'drawings'
 TEMP_UPLOAD_DIR = os.path.join(BASE_DIR, 'temp_uploads')
@@ -188,4 +188,8 @@ CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
+<<<<<<< HEAD
 CELERY_TIMEZONE = 'Asia/Shanghai'
+=======
+CELERY_TIMEZONE = 'Asia/Shanghai'
+>>>>>>> 91a6ff5 (Save local changes before pulling)
