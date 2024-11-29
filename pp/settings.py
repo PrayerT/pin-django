@@ -26,7 +26,7 @@ SECRET_KEY = 'django-insecure-change-me-in-production'
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['prayer.local']
+ALLOWED_HOSTS = ['prayer.local', 'localhost']
 
 LOGIN_REDIRECT_URL = '/molds/dashboard/'
 LOGIN_URL = '/molds/login/basic-login/'
@@ -188,8 +188,4 @@ CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
-<<<<<<< HEAD
 CELERY_TIMEZONE = 'Asia/Shanghai'
-=======
-CELERY_TIMEZONE = 'Asia/Shanghai'
->>>>>>> 91a6ff5 (Save local changes before pulling)

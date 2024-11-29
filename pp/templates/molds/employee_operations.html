@@ -650,4 +650,19 @@
         });
     }
 </script>
+<script>
+    // 在页面卸载前保存滚动位置
+    window.addEventListener("beforeunload", function() {
+        sessionStorage.setItem("scrollPosition", window.pageYOffset);
+    });
+
+    // 在页面加载后恢复滚动位置
+    window.addEventListener("load", function() {
+        var scrollPosition = sessionStorage.getItem("scrollPosition");
+        if (scrollPosition !== null) {
+            window.scrollTo(0, scrollPosition);
+            sessionStorage.removeItem("scrollPosition");
+        }
+    });
+</script>
 {% endblock extra_js %}
