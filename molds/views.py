@@ -242,6 +242,7 @@ def employee_operations(request):
             'mold_code': mold_code,
             'module_unique_code': formatted_unique_code,
             'total_press_count': total_press_count,
+            'in_charge_person': module.mold_set.person_in_charge,  # 新增负责人字段
         })
 
     # 获取所有状态为 'to_be_tested' 的模块

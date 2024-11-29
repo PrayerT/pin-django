@@ -287,6 +287,7 @@
                     <th scope="col">模具代号</th>
                     <th scope="col">模块</th>
                     <th scope="col">压制次数</th>
+                    <th scope="col">负责人</th>
                     <th scope="col">操作</th>
                 </tr>
             </thead>
@@ -298,6 +299,7 @@
                     <td>{{ item.mold_code }}</td>
                     <td>{{ item.module_unique_code }}</td>
                     <td>{{ item.total_press_count }}</td>
+                    <td>{{ item.in_charge_person }}</td>
                     <td>
                         <button type="button" class="btn btn-primary btn-sm" onclick="repairInbound('{{ item.module_unique_code }}')">修补入库</button>
                     </td>
