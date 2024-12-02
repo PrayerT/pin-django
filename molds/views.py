@@ -39,7 +39,7 @@ def dashboard_view(request):
             'warning_threshold': mold.warning_threshold,
             'missing_partitions': ', '.join(converted_missing_partitions)  # 使用转换后的标签
         })
-        print('Converted missing_partitions:', ', '.join(converted_missing_partitions))
+        # print('Converted missing_partitions:', ', '.join(converted_missing_partitions))
     
     # 获取MoldModule中所有module_status的占比
     moldmodule_status_data = MoldModule.objects.values('module_status').annotate(count=models.Count('module_status'))
@@ -94,13 +94,13 @@ def create_moldset(request):
 def view_module(request, module_code):
     mold_set = get_object_or_404(MoldSet, code=module_code)
     modules = MoldModule.objects.filter(mold_set=mold_set).order_by('unique_code')
-    print('Modules:', modules)
+    # print('Modules:', modules)
 
     all_location_labels = generate_all_location_labels(mold_set.partitions)
 
     # 生成位置标签
     location_labels = generate_location_labels(modules)
-    print('Location labels:', location_labels)
+    # print('Location labels:', location_labels)
 
     # 获取最新的操作记录的时间戳，并格式化为字符串
     latest_operation = OperationRecord.objects.filter(mold=mold_set).order_by('-operation_time').first()
@@ -139,7 +139,7 @@ def view_module(request, module_code):
             location_code = f"{key}{chr(64+i)}"
             label = get_location_label(location_code, all_location_labels)
             location_options.append((location_code, label))
-            print('Location code:', location_code, 'Label:', label)
+            # print('Location code:', location_code, 'Label:', label)
 
     context = {
         'mold_set': mold_set,
@@ -159,19 +159,18 @@ def check_need_refresh(request, mold_set_id):
         mold_set.save()
     return JsonResponse({'need_refresh': bool_value})
 
+@login_required
 def employee_operations(request):
     def format_unique_code(module):
-        # 拆分 unique_code 以获取 mold_set_code, location_code, 和序号
+        # Format the unique code with location labels
         parts = module.unique_code.split('-')
         mold_set_code = parts[0]
         location_code = parts[1]
         sequence_number = parts[2]
 
-        # 获取 MoldSet 的 partitions 信息
         mold_set = module.mold_set
         partitions = mold_set.partitions
 
-        # 定义位置标签
         partition_labels = {
             'A': ['上外', '上内', '上冲'],
             'B': '中模',
@@ -180,12 +179,10 @@ def employee_operations(request):
             'E': '整形'
         }
 
-        # 确定 location_label
-        location_prefix = location_code[0]  # 如 'A', 'B', 'C' 等
-        position_number = ord(location_code[1]) - 64  # 将 'A' 转换为 1, 'B' 转换为 2, 等
+        location_prefix = location_code[0]
+        position_number = ord(location_code[1]) - 64  # Convert 'A' to 1, 'B' to 2, etc.
 
         if location_prefix == 'A':
-            # 对于A位置的模块，使用 MoldSet 的 partitions 进行特殊逻辑处理
             if partitions.get('A', 0) == 1:
                 location_label = '上冲'
             elif position_number == 1:
@@ -195,10 +192,8 @@ def employee_operations(request):
             else:
                 location_label = f"上冲{position_number}"
         else:
-            # 对于其他前缀的模块，使用原有的逻辑生成标签
             label = partition_labels.get(location_prefix, '')
             if isinstance(label, list):
-                # 如果标签是列表，根据 position_number 选择对应的标签
                 if position_number <= len(label):
                     location_label = label[position_number - 1]
                 else:
@@ -206,49 +201,50 @@ def employee_operations(request):
             else:
                 location_label = f"{label}{position_number}"
 
-        # 生成格式化后的 unique_code
         formatted_unique_code = f"{location_label}: {module.unique_code}"
         return formatted_unique_code
 
-    # 获取所有操作记录，按操作时间降序排列
-    operation_records = OperationRecord.objects.all().order_by('-operation_time')
-    pending_operations = operation_records.filter(status='待确认')  # 仅筛选待确认的操作
+    # Get all operation records
+    operation_records = OperationRecord.objects.exclude(operation_type='scrap').order_by('-operation_time')
+    pending_operations = operation_records.filter(status='待确认')
 
-    # 获取所有状态为 'damaged' 的模块
+    # Get damaged modules
     damaged_modules = MoldModule.objects.filter(module_status='damaged')
 
-    # 创建一个字典来存储每个损坏模块的最新操作记录时间
+    # Get scrap records
+    scrap_records = ScrapRecord.objects.all()
+
+    # Prepare module latest operation times
     module_latest_operation_time = {}
     for module in damaged_modules:
-        # 查找与该模块相关的最新报损操作
         latest_operation_time = OperationRecord.objects.filter(
             mold_modules=module,
             operation_type='damage_report'
         ).aggregate(latest_time=Max('operation_time'))['latest_time']
-        
+
         if latest_operation_time:
             module_latest_operation_time[module.id] = latest_operation_time
 
-    # 创建报损操作数据
+    # Prepare damage operation data
     damage_operation_data = []
     for module in damaged_modules:
-        operation_time = module_latest_operation_time.get(module.id, None)  # 使用 None 代替 '--'
+        operation_time = module_latest_operation_time.get(module.id, None)
         mold_code = module.mold_set.code
         formatted_unique_code = format_unique_code(module)
-        total_press_count = sum(module.press_counts) if hasattr(module, 'press_counts') and isinstance(module.press_counts, (list, tuple)) else 0  # 确保 press_counts 可迭代
+        total_press_count = sum(module.press_counts) if module.press_counts else 0
 
         damage_operation_data.append({
-            'operation_time': operation_time,  # 保持为 datetime 对象或 None
+            'operation_time': operation_time,
             'mold_code': mold_code,
             'module_unique_code': formatted_unique_code,
             'total_press_count': total_press_count,
-            'in_charge_person': module.mold_set.person_in_charge,  # 新增负责人字段
+            'in_charge_person': module.mold_set.person_in_charge,
+            'module_unique_code_raw': module.unique_code  # Add raw unique code for identification
         })
-
-    # 获取所有状态为 'to_be_tested' 的模块
+    # Get modules to be tested
     to_be_tested_modules = MoldModule.objects.filter(module_status='to_be_tested')
 
-    # 创建待检测操作数据
+    # Prepare to-be-tested operation data
     to_be_tested_operation_data = []
     for module in to_be_tested_modules:
         operation_time = module.inbound_time
@@ -256,63 +252,71 @@ def employee_operations(request):
         formatted_unique_code = format_unique_code(module)
         total_press_count = sum(module.press_counts) if module.press_counts else 0
 
-        # 计算检测时长（单位：小时）
         testing_duration_td = timezone.now() - module.inbound_time
         testing_duration = round(testing_duration_td.total_seconds() / 3600, 1)
-
-        # 判断是否超过24小时
         exceeds_24_hours = testing_duration > 24
 
         to_be_tested_operation_data.append({
-            'operation_time': operation_time,  # datetime 对象
+            'operation_time': operation_time,
             'mold_code': mold_code,
             'module_unique_code': formatted_unique_code,
             'total_press_count': total_press_count,
-            'module_id': module.id,  # 添加模块ID
+            'module_id': module.id,
             'testing_duration': testing_duration,
             'exceeds_24_hours': exceeds_24_hours
         })
 
-    # 按是否超过24小时排序，使超过24小时的记录排在前面
+    # Sort to-be-tested data
     to_be_tested_operation_data.sort(key=lambda x: x['exceeds_24_hours'], reverse=True)
 
-    # 分页设置，每页25条记录
+    # Get scrap records data
+    scrap_records_data = []
+    for record in scrap_records:
+        scrap_records_data.append({
+            'unique_code': record.unique_code,
+            'press_counts': record.press_counts,
+            'scrap_date': record.scrap_date,
+            'total_press_count': record.total_press_count
+        })
+
+    # print('Scrap records data:', scrap_records_data)
+
+    # Pagination settings
     paginator_pending = Paginator(pending_operations, 25)
     paginator_all = Paginator(operation_records, 25)
-    paginator_damage = Paginator(damage_operation_data, 25)  # 添加报损操作的分页
+    paginator_damage = Paginator(damage_operation_data, 25)
+    paginator_scrap = Paginator(scrap_records_data, 25)
 
-    # 获取当前页码
     page_number_pending = request.GET.get('page_pending', 1)
     page_number_all = request.GET.get('page_all', 1)
-    page_number_damage = request.GET.get('page_damage', 1)  # 获取报损操作的当前页码
+    page_number_damage = request.GET.get('page_damage', 1)
+    page_number_scrap = request.GET.get('page_scrap', 1)
 
-    # 获取指定页的数据
     try:
         pending_operations_page = paginator_pending.page(page_number_pending)
-    except PageNotAnInteger:
+    except (PageNotAnInteger, EmptyPage):
         pending_operations_page = paginator_pending.page(1)
-    except EmptyPage:
-        pending_operations_page = paginator_pending.page(paginator_pending.num_pages)
 
     try:
         all_operations_page = paginator_all.page(page_number_all)
-    except PageNotAnInteger:
+    except (PageNotAnInteger, EmptyPage):
         all_operations_page = paginator_all.page(1)
-    except EmptyPage:
-        all_operations_page = paginator_all.page(paginator_all.num_pages)
 
     try:
         damage_operations_page = paginator_damage.page(page_number_damage)
-    except PageNotAnInteger:
+    except (PageNotAnInteger, EmptyPage):
         damage_operations_page = paginator_damage.page(1)
-    except EmptyPage:
-        damage_operations_page = paginator_damage.page(paginator_damage.num_pages)
 
-    # 处理待确认操作数据
+    try:
+        scrap_records_page = paginator_scrap.page(page_number_scrap)
+    except (PageNotAnInteger, EmptyPage):
+        scrap_records_page = paginator_scrap.page(1)
+
+    # Prepare pending operation data
     pending_operation_data = []
     for record in pending_operations_page:
         operation_type = record.get_operation_type_display()
-        operation_time = record.operation_time  # 保持为 datetime 对象
+        operation_time = record.operation_time
 
         module_unique_codes = [
             format_unique_code(module) for module in record.mold_modules.all()
@@ -328,7 +332,7 @@ def employee_operations(request):
             waiting_hours_str = f"{waiting_hours} 小时"
             lender = record.lender
             status = record.status
-            confirmed_outbound_time = record.confirmed_outbound_time  # 保持为 datetime 对象或 None
+            confirmed_outbound_time = record.confirmed_outbound_time
             show_confirm_button = record.status == '待确认'
         else:
             waiting_hours_str = '--'
@@ -339,7 +343,7 @@ def employee_operations(request):
 
         pending_operation_data.append({
             'record': record,
-            'operation_time': operation_time,  # 保持为 datetime 对象或 None
+            'operation_time': operation_time,
             'operation_type': operation_type,
             'module_unique_codes': module_unique_codes,
             'waiting_hours': waiting_hours_str,
@@ -349,11 +353,11 @@ def employee_operations(request):
             'show_confirm_button': show_confirm_button
         })
 
-    # 处理所有操作数据
+    # Prepare all operation data
     all_operation_data = []
     for record in all_operations_page:
         operation_type = record.get_operation_type_display()
-        operation_time = record.operation_time  # 保持为 datetime 对象
+        operation_time = record.operation_time
 
         module_unique_codes = [
             format_unique_code(module) for module in record.mold_modules.all()
@@ -369,7 +373,7 @@ def employee_operations(request):
             waiting_hours_str = f"{waiting_hours} 小时"
             lender = record.lender
             status = record.status
-            confirmed_outbound_time = record.confirmed_outbound_time  # 保持为 datetime 对象或 None
+            confirmed_outbound_time = record.confirmed_outbound_time
             show_confirm_button = record.status == '待确认'
         else:
             waiting_hours_str = '--'
@@ -380,9 +384,9 @@ def employee_operations(request):
 
         all_operation_data.append({
             'record': record,
-            'operation_time': operation_time,  # 保持为 datetime 对象或 None
+            'operation_time': operation_time,
             'operation_type': operation_type,
-            'module_unique_codes': module_unique_codes,  # 更新为格式化后的 unique_code 列表
+            'module_unique_codes': module_unique_codes,
             'waiting_hours': waiting_hours_str,
             'lender': lender,
             'status': status,
@@ -393,12 +397,15 @@ def employee_operations(request):
     context = {
         'pending_operation_data': pending_operation_data,
         'all_operation_data': all_operation_data,
-        'damage_operation_data': damage_operation_data,  # 添加报损操作数据到上下文
-        'to_be_tested_operation_data': to_be_tested_operation_data,  # 添加待检测操作数据到上下文
+        'damage_operation_data': damage_operations_page,  # Paginated damage data
+        'to_be_tested_operation_data': to_be_tested_operation_data,
+        'scrap_records_data': scrap_records_page,  # Paginated scrap records
         'pending_operations_page': pending_operations_page,
         'all_operations_page': all_operations_page,
-        'damage_operations_page': damage_operations_page,  # 添加报损操作分页到上下文
+        'damage_operations_page': damage_operations_page,
+        'scrap_records_page': scrap_records_page,
     }
+    # print('scrap_records_page:' ,scrap_records_page)
     return render(request, 'molds/employee_operations.html', context)
 
 @login_required
@@ -618,6 +625,39 @@ def repair_inbound(request, module_unique_code):
     operation_record.mold_modules.set([module])
 
     return JsonResponse({'status': 'success'})
+
+@login_required
+def scrap_module(request, module_unique_code):
+    if request.method == 'POST':
+        # 获取模块
+        module = get_object_or_404(MoldModule, unique_code=module_unique_code)
+        mold_set = module.mold_set
+
+        # 创建报废记录
+        ScrapRecord.objects.create(
+            unique_code=module.unique_code,
+            press_counts=module.press_counts,
+        )
+
+        # 创建操作记录
+        operation_record = OperationRecord.objects.create(
+            operation_type='scrap',
+            operator=request.user,
+            mold=mold_set,
+            status='报废'
+        )
+        operation_record.mold_modules.add(module)
+
+        # 删除模块
+        module.delete()
+
+        # 更新模具套装的 need_refresh 属性
+        mold_set.need_refresh = True
+        mold_set.save()
+
+        return JsonResponse({'status': 'success'})
+    else:
+        return JsonResponse({'status': 'failed', 'message': 'Invalid request method.'})
 
 def generate_location_labels(modules):
     # 获取第一个模块所属的 MoldSet

@@ -18,6 +18,7 @@ urlpatterns = [
     path('cancel-outbound/<int:operation_id>/', views.cancel_outbound, name='cancel_outbound'),
     path('damage-report-operation/', views.damage_report_operation, name='damage_report_operation'),
     path('repair-inbound/<str:module_unique_code>/', views.repair_inbound, name='repair_inbound'),
+    path('scrap-module/<str:module_unique_code>/', views.scrap_module, name='scrap_module'),  # 新增路径
     path('employee-operations/get-modules/<str:mold_set_code>/all/', views.get_damage_modules, name='get_damage_modules'),
     path('employee-operations/get-inbound-modules/<str:mold_set_code>/', views.get_inbound_modules, name='get_inbound_modules'),
     path('employee-operations/get-outbound-modules/<str:mold_set_code>/', views.get_outbound_modules, name='get_outbound_modules'),

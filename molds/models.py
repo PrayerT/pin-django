@@ -143,3 +143,15 @@ class OperationRecord(models.Model):
 
     def __str__(self):
         return f"{self.operation_type} - {self.mold_module.unique_code}"
+
+class ScrapRecord(models.Model):
+    unique_code = models.CharField(max_length=100, verbose_name="唯一编号")
+    press_counts = models.JSONField(default=list, verbose_name="压制数量")
+    scrap_date = models.DateTimeField(auto_now_add=True, verbose_name="报废日期")
+
+    @property
+    def total_press_count(self):
+        return sum(self.press_counts) if self.press_counts else 0
+
+    def __str__(self):
+        return f"{self.unique_code} - {self.scrap_date}"

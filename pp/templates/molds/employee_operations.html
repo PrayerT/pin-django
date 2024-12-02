@@ -12,20 +12,20 @@
 {% endblock extrastyle %}
 
 {% block content %}
-<div class="container mt-4">
+<div class="container mt-4 mx-auto">
     <div class="row">
         <div class="col-sm">
-            <button type="button" class="btn btn-primary w-100" data-bs-toggle="modal" data-bs-target="#inboundModal">
+            <button type="button" class="btn btn-primary w-80" data-bs-toggle="modal" data-bs-target="#inboundModal">
                 入库
             </button>
         </div>
         <div class="col-sm">
-            <button type="button" class="btn btn-success w-100" data-bs-toggle="modal" data-bs-target="#outboundModal">
+            <button type="button" class="btn btn-success w-80" data-bs-toggle="modal" data-bs-target="#outboundModal">
                 出库
             </button>
         </div>
         <div class="col-sm">
-            <button type="button" class="btn btn-danger w-100" data-bs-toggle="modal" data-bs-target="#damageReportModal">
+            <button type="button" class="btn btn-danger w-80" data-bs-toggle="modal" data-bs-target="#damageReportModal">
                 报损
             </button>
         </div>
@@ -49,7 +49,7 @@
                         <label for="moldSetCodeInbound" class="form-label">输入模具套装编号</label>
                         <input type="text" class="form-control" id="moldSetCodeInbound" name="mold_set_code" placeholder="请输入模具套装编号">
                     </div>
-
+    
                     <!-- 第二步：选择模块 -->
                     <div class="module-select mb-3 d-none" id="inboundModuleContainer">
                         <label class="form-label">选择模块编号</label>
@@ -57,13 +57,13 @@
                             <!-- 动态生成的多选框选项将被插入到这里 -->
                         </div>
                     </div>
-
+    
                     <!-- 压制数量 -->
                     <div class="mb-3 d-none" id="inboundPressCountContainer">
                         <label for="inboundPressCount" class="form-label">本次压制数量</label>
                         <input type="number" class="form-control" id="inboundPressCount" name="press_count" placeholder="请输入压制数量" min="0" required>
                     </div>
-
+    
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
                         <button type="submit" class="btn btn-primary" disabled id="inboundSaveButton">保存</button>
@@ -91,7 +91,7 @@
                         <label for="moldSetCodeOutbound" class="form-label">输入模具套装编号</label>
                         <input type="text" class="form-control" id="moldSetCodeOutbound" name="mold_set_code" placeholder="请输入模具套装编号">
                     </div>
-
+    
                     <!-- 第二步：选择模块 -->
                     <div class="module-select mb-3 d-none" id="outboundModuleContainer">
                         <label class="form-label">选择模块编号</label>
@@ -99,13 +99,13 @@
                             <!-- 动态生成的多选框选项将被插入到这里 -->
                         </div>
                     </div>
-
+    
                     <!-- 出借人信息 -->
                     <div class="mb-3 d-none" id="lenderContainer">
                         <label for="lender" class="form-label">出借人</label>
                         <input type="text" class="form-control" id="lender" name="lender" placeholder="请输入出借人信息">
                     </div>
-
+    
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
                         <button type="submit" class="btn btn-primary" disabled id="outboundSaveButton">保存</button>
@@ -133,7 +133,7 @@
                         <label for="moldSetCodeDamage" class="form-label">输入模具套装编号</label>
                         <input type="text" class="form-control" id="moldSetCodeDamage" name="mold_set_code" placeholder="请输入模具套装编号">
                     </div>
-
+    
                     <!-- 第二步：选择模块 -->
                     <div class="module-select mb-3 d-none" id="damageModuleContainer">
                         <label class="form-label">选择模块编号</label>
@@ -141,13 +141,13 @@
                             <!-- 动态生成的多选框选项将被插入到这里 -->
                         </div>
                     </div>
-
+    
                     <!-- 压制数量 -->
                     <div class="mb-3 d-none" id="damagePressCountContainer">
                         <label for="damagePressCount" class="form-label">本次压制数量</label>
                         <input type="number" class="form-control" id="damagePressCount" name="press_count" placeholder="请输入压制数量" min="0" required>
                     </div>
-
+    
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
                         <button type="submit" class="btn btn-danger" disabled id="damageSaveButton">报损</button>
@@ -158,228 +158,338 @@
     </div>
 </div>
 
-{% if pending_operation_data %}
-<div class="card mb-4">
-    <div class="card-header">
-        待确认操作
-    </div>
-    <div class="card-body">
-        <table class="table table-striped">
-            <thead>
-                <tr>
-                    <th scope="col">序号</th>
-                    <th scope="col">时间</th>
-                    <th scope="col">操作</th>
-                    <th scope="col">模具编号</th>
-                    <th scope="col">模块编号</th>
-                    <th scope="col">出借人</th>
-                    <th scope="col">状态</th>
-                    <th scope="col">确认出库时间</th>
-                    <th scope="col">等待出库时间</th>
-                    <th scope="col">操作</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in pending_operation_data %}
-                <tr>
-                    <td>{{ forloop.counter }}</td>
-                    <td>{{ item.operation_time|localtime|date:"Y年m月d日 h:i A" }}</td>
-                    <td>{{ item.operation_type }}</td>
-                    <td>{{ item.record.mold.code }}</td>
-                    <td>
-                        {% for module_code in item.module_unique_codes %}
-                            <div>{{ module_code }}</div>
+<!-- 导航选项卡 -->
+<div class="nav-wrapper position-relative w-75 mt-4 mx-auto">
+   <ul class="nav nav-pills nav-fill p-1 shadow" role="tablist">
+      {% if pending_operation_data %}
+      <li class="nav-item">
+         <a class="nav-link mb-0 px-0 py-1 active" id="pending-operations-tab" data-bs-toggle="tab" href="#pending-operations" role="tab" aria-controls="pending-operations" aria-selected="true">
+         待确认操作
+         </a>
+      </li>
+      {% endif %}
+      {% if to_be_tested_operation_data %}
+      <li class="nav-item">
+         <a class="nav-link mb-0 px-0 py-1 {% if not pending_operation_data %}active{% endif %}" id="to-be-tested-operations-tab" data-bs-toggle="tab" href="#to-be-tested-operations" role="tab" aria-controls="to-be-tested-operations" aria-selected="{% if not pending_operation_data %}true{% else %}false{% endif %}">
+         待检测记录
+         </a>
+      </li>
+      {% endif %}
+      {% if damage_operation_data %}
+      <li class="nav-item">
+         <a class="nav-link mb-0 px-0 py-1 {% if not pending_operation_data and not to_be_tested_operation_data %}active{% endif %}" id="damage-operations-tab" data-bs-toggle="tab" href="#damage-operations" role="tab" aria-controls="damage-operations" aria-selected="{% if not pending_operation_data and not to_be_tested_operation_data %}true{% else %}false{% endif %}">
+         报损记录
+         </a>
+      </li>
+      {% endif %}
+      {% if scrap_records_data %}
+      <li class="nav-item">
+         <a class="nav-link mb-0 px-0 py-1" id="scrap-records-tab" data-bs-toggle="tab" href="#scrap-records" role="tab" aria-controls="scrap-records" aria-selected="false">
+         报废记录
+         </a>
+      </li>
+      {% endif %}
+      <li class="nav-item">
+         <a class="nav-link mb-0 px-0 py-1 {% if not pending_operation_data and not to_be_tested_operation_data and not damage_operation_data %}active{% endif %}" id="all-operations-tab" data-bs-toggle="tab" href="#all-operations" role="tab" aria-controls="all-operations" aria-selected="{% if not pending_operation_data and not to_be_tested_operation_data and not damage_operation_data %}true{% else %}false{% endif %}">
+         所有操作记录
+         </a>
+      </li>
+    </ul>
+</div>
+
+<!-- 选项卡内容 -->
+<div class="tab-content">
+    {% if pending_operation_data %}
+    <!-- 待确认操作选项卡页 -->
+    <div class="tab-pane fade show active" id="pending-operations" role="tabpanel" aria-labelledby="pending-operations-tab">
+        <div class="card my-4">
+            <div class="card-header">
+                待确认操作
+            </div>
+            <div class="card-body">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th scope="col">序号</th>
+                            <th scope="col">时间</th>
+                            <th scope="col">操作</th>
+                            <th scope="col">模具编号</th>
+                            <th scope="col">模块编号</th>
+                            <th scope="col">出借人</th>
+                            <th scope="col">状态</th>
+                            <th scope="col">确认出库时间</th>
+                            <th scope="col">等待出库时间</th>
+                            <th scope="col">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in pending_operation_data %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ item.operation_time|localtime|date:"Y年m月d日 h:i A" }}</td>
+                            <td>{{ item.operation_type }}</td>
+                            <td>{{ item.record.mold.code }}</td>
+                            <td>
+                                {% for module_code in item.module_unique_codes %}
+                                    <div>{{ module_code }}</div>
+                                {% endfor %}
+                            </td>
+                            <td>{{ item.lender }}</td>
+                            <td>{{ item.status }}</td>
+                            <td>{{ item.confirmed_outbound_time|localtime|date:"Y年m月d日 h:i A" }}</td>
+                            <td>{{ item.waiting_hours }}</td>
+                            <td>
+                                <a href="{% url 'confirm_outbound' item.record.id %}" class="btn btn-success btn-sm">确认</a>
+                                <a href="{% url 'cancel_outbound' item.record.id %}" class="btn btn-danger btn-sm ms-2">取消</a>
+                            </td>
+                        </tr>
                         {% endfor %}
-                    </td>
-                    <td>{{ item.lender }}</td>
-                    <td>{{ item.status }}</td>
-                    <td>{{ item.confirmed_outbound_time|localtime|date:"Y年m月d日 h:i A" }}</td>
-                    <td>{{ item.waiting_hours }}</td>
-                    <td>
-                        <a href="{% url 'confirm_outbound' item.record.id %}" class="btn btn-success btn-sm">确认</a>
-                        <a href="{% url 'cancel_outbound' item.record.id %}" class="btn btn-danger btn-sm ms-2">取消</a>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-
-        <!-- 分页控件 -->
-        <nav aria-label="Pending operations pagination">
-            <ul class="pagination justify-content-center">
-                {% if pending_operations_page.has_previous %}
-                <li class="page-item">
-                    <a class="page-link" href="?page_pending={{ pending_operations_page.previous_page_number }}&page_all={{ all_operations_page.number }}" aria-label="Previous">
-                        <span aria-hidden="true">&laquo;</span>
-                    </a>
-                </li>
-                {% endif %}
-                <li class="page-item">
-                    <span class="page-link">{{ pending_operations_page.number }} / {{ pending_operations_page.paginator.num_pages }}</span>
-                </li>
-                {% if pending_operations_page.has_next %}
-                <li class="page-item">
-                    <a class="page-link" href="?page_pending={{ pending_operations_page.next_page_number }}&page_all={{ all_operations_page.number }}" aria-label="Next">
-                        <span aria-hidden="true">&raquo;</span>
-                    </a>
-                </li>
-                {% endif %}
-            </ul>
-        </nav>
+                    </tbody>
+                </table>
+    
+                <!-- 分页控件 -->
+                <nav aria-label="Pending operations pagination">
+                    <ul class="pagination justify-content-center">
+                        {% if pending_operations_page.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page_pending={{ pending_operations_page.previous_page_number }}&page_all={{ all_operations_page.number }}" aria-label="Previous">
+                                <span aria-hidden="true">&laquo;</span>
+                            </a>
+                        </li>
+                        {% endif %}
+                        <li class="page-item">
+                            <span class="page-link">{{ pending_operations_page.number }} / {{ pending_operations_page.paginator.num_pages }}</span>
+                        </li>
+                        {% if pending_operations_page.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page_pending={{ pending_operations_page.next_page_number }}&page_all={{ all_operations_page.number }}" aria-label="Next">
+                                <span aria-hidden="true">&raquo;</span>
+                            </a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+        </div>
     </div>
-</div>
-{% endif %}
-
-{% if to_be_tested_operation_data %}
-<!-- 待检测记录表格 -->
-<div class="card my-4">
-    <div class="card-header">
-        待检测记录
-    </div>
-    <div class="card-body">
-        <table class="table table-striped">
-            <thead>
-                <tr>
-                    <th>序号</th>
-                    <th>操作时间</th>
-                    <th>模具编号</th>
-                    <th>模块编号</th>
-                    <th>压制数量</th>
-                    <th scope="col">检测时长（小时）</th>
-                    <th scope="col">操作</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for operation in to_be_tested_operation_data %}
-                <tr>
-                    <th scope="row">{{ forloop.counter }}</th>
-                    <td>{{ operation.operation_time|date:"Y-m-d H:i:s" }}</td>
-                    <td>{{ operation.mold_code }}</td>
-                    <td>{{ operation.module_unique_code }}</td>
-                    <td>{{ operation.total_press_count }}</td>
-                    <td {% if operation.exceeds_24_hours %}class="table-danger"{% endif %}>
-                        {{ operation.testing_duration }}
-                    </td>
-                    <td>
-                        <a href="{% url 'test_module_pass' operation.module_id %}" class="btn btn-success btn-sm">完检入库</a>
-                        <a href="{% url 'test_module_fail' operation.module_id %}" class="btn btn-danger btn-sm">完检报损</a>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-{% endif %}
-
-{% if damage_operation_data %}
-<!-- 报损记录表格 -->
-<div class="card my-4">
-    <div class="card-header">
-        报损记录
-    </div>
-    <div class="card-body">
-        <table class="table table-striped">
-            <thead>
-                <tr>
-                    <th scope="col">序号</th>
-                    <th scope="col">时间</th>
-                    <th scope="col">模具代号</th>
-                    <th scope="col">模块</th>
-                    <th scope="col">压制次数</th>
-                    <th scope="col">负责人</th>
-                    <th scope="col">操作</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in damage_operation_data %}
-                <tr id="module-row-{{ item.module_unique_code }}">
-                    <td>{{ forloop.counter }}</td>
-                    <td>{{ item.operation_time|localtime|date:"Y年m月d日 h:i A" }}</td>
-                    <td>{{ item.mold_code }}</td>
-                    <td>{{ item.module_unique_code }}</td>
-                    <td>{{ item.total_press_count }}</td>
-                    <td>{{ item.in_charge_person }}</td>
-                    <td>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="repairInbound('{{ item.module_unique_code }}')">修补入库</button>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-{% endif %}
-
-<!-- 操作记录表格 -->
-<div class="card">
-    <div class="card-header">
-        所有操作记录
-    </div>
-    <div class="card-body">
-        <table class="table table-striped">
-            <thead>
-                <tr>
-                    <th scope="col">序号</th>
-                    <th scope="col">时间</th>
-                    <th scope="col">操作</th>
-                    <th scope="col">模具编号</th>
-                    <th scope="col">模块编号</th>
-                    <th scope="col">出借人</th>
-                    <th scope="col">状态</th>
-                    <th scope="col">确认出库时间</th>
-                    <th scope="col">等待出库时间</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in all_operation_data %}
-                <tr>
-                    <td>{{ forloop.counter }}</td>
-                    <td>{{ item.operation_time|localtime|date:"Y年m月d日 h:i A" }}</td>
-                    <td>{{ item.operation_type }}</td>
-                    <td>{{ item.record.mold.code }}</td>
-                    <td>
-                        {% for module_code in item.module_unique_codes %}
-                            <div>{{ module_code }}</div>
+    {% endif %}
+    
+    {% if to_be_tested_operation_data %}
+    <!-- 待检测记录选项卡页 -->
+    <div class="tab-pane fade {% if not pending_operation_data %}show active{% endif %}" id="to-be-tested-operations" role="tabpanel" aria-labelledby="to-be-tested-operations-tab">
+        <div class="card my-4">
+            <div class="card-header">
+                待检测记录
+            </div>
+            <div class="card-body">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>操作时间</th>
+                            <th>模具编号</th>
+                            <th>模块编号</th>
+                            <th>压制数量</th>
+                            <th scope="col">检测时长（小时）</th>
+                            <th scope="col">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for operation in to_be_tested_operation_data %}
+                        <tr>
+                            <th scope="row">{{ forloop.counter }}</th>
+                            <td>{{ operation.operation_time|date:"Y-m-d H:i:s" }}</td>
+                            <td>{{ operation.mold_code }}</td>
+                            <td>{{ operation.module_unique_code }}</td>
+                            <td>{{ operation.total_press_count }}</td>
+                            <td {% if operation.exceeds_24_hours %}class="table-danger"{% endif %}>
+                                {{ operation.testing_duration }}
+                            </td>
+                            <td>
+                                <a href="{% url 'test_module_pass' operation.module_id %}" class="btn btn-success btn-sm">完检入库</a>
+                                <a href="{% url 'test_module_fail' operation.module_id %}" class="btn btn-danger btn-sm">完检报损</a>
+                            </td>
+                        </tr>
                         {% endfor %}
-                    </td>
-                    <td>{{ item.lender }}</td>
-                    <td>{{ item.status }}</td>
-                    <td>{{ item.confirmed_outbound_time|localtime|date:"Y年m月d日 h:i A" }}</td>
-                    <td>{{ item.waiting_hours }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-
-        <!-- 分页控件 -->
-        <nav aria-label="All operations pagination">
-            <ul class="pagination justify-content-center">
-                {% if all_operations_page.has_previous %}
-                <li class="page-item">
-                    <a class="page-link" href="?page_pending={{ pending_operations_page.number }}&page_all={{ all_operations_page.previous_page_number }}" aria-label="Previous">
-                        <span aria-hidden="true">&laquo;</span>
-                    </a>
-                </li>
-                {% endif %}
-                <li class="page-item">
-                    <span class="page-link">{{ all_operations_page.number }} / {{ all_operations_page.paginator.num_pages }}</span>
-                </li>
-                {% if all_operations_page.has_next %}
-                <li class="page-item">
-                    <a class="page-link" href="?page_pending={{ pending_operations_page.number }}&page_all={{ all_operations_page.next_page_number }}" aria-label="Next">
-                        <span aria-hidden="true">&raquo;</span>
-                    </a>
-                </li>
-                {% endif %}
-            </ul>
-        </nav>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
-</div>{% endblock content %}
+    {% endif %}
+    
+    {% if damage_operation_data %}
+    <!-- 报损记录选项卡页 -->
+    <div class="tab-pane fade {% if not pending_operation_data and not to_be_tested_operation_data %}show active{% endif %}" id="damage-operations" role="tabpanel" aria-labelledby="damage-operations-tab">
+        <div class="card my-4">
+            <div class="card-header">
+                报损记录
+            </div>
+            <div class="card-body">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th scope="col">序号</th>
+                            <th scope="col">时间</th>
+                            <th scope="col">模具代号</th>
+                            <th scope="col">模块</th>
+                            <th scope="col">压制次数</th>
+                            <th scope="col">负责人</th>
+                            <th scope="col">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in damage_operation_data %}
+                        <tr id="module-row-{{ item.module_unique_code }}">
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ item.operation_time|localtime|date:"Y年m月d日 h:i A" }}</td>
+                            <td>{{ item.mold_code }}</td>
+                            <td>{{ item.module_unique_code }}</td>
+                            <td>{{ item.total_press_count }}</td>
+                            <td>{{ item.in_charge_person }}</td>
+                            <td>
+                                <button type="button" class="btn btn-primary btn-sm" onclick="repairInbound('{{ item.module_unique_code }}')">修补入库</button>
+                                <button type="button" class="btn btn-danger btn-sm" onclick="scrapModule('{{ item.module_unique_code }}')">报废</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if scrap_records_data %}
+    <div class="tab-pane fade" id="scrap-records" role="tabpanel" aria-labelledby="scrap-records-tab">
+        <div class="card my-4">
+            <div class="card-header">
+                报废记录
+            </div>
+            <div class="card-body">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>唯一编号</th>
+                            <th>压制数量</th>
+                            <th>压制详情</th>
+                            <th>报废日期</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in scrap_records_page %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ record.unique_code }}</td>
+                            <td>{{ record.total_press_count }}</td>
+                            <td>{{ record.press_counts }}</td>
+                            <td>{{ record.scrap_date|localtime|date:"Y年m月d日 h:i A" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <!-- Pagination Controls -->
+                <nav aria-label="Scrap records pagination">
+                    <ul class="pagination justify-content-center">
+                        {% if scrap_records_page.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page_scrap={{ scrap_records_page.previous_page_number }}" aria-label="Previous">
+                                <span aria-hidden="true">&laquo;</span>
+                            </a>
+                        </li>
+                        {% endif %}
+                        <li class="page-item">
+                            <span class="page-link">{{ scrap_records_page.number }} / {{ scrap_records_page.paginator.num_pages }}</span>
+                        </li>
+                        {% if scrap_records_page.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page_scrap={{ scrap_records_page.next_page_number }}" aria-label="Next">
+                                <span aria-hidden="true">&raquo;</span>
+                            </a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- 所有操作记录选项卡页 -->
+    <div class="tab-pane fade {% if not pending_operation_data and not to_be_tested_operation_data and not damage_operation_data %}show active{% endif %}" id="all-operations" role="tabpanel" aria-labelledby="all-operations-tab">
+        <div class="card my-4">
+            <div class="card-header">
+                所有操作记录
+            </div>
+            <div class="card-body">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th scope="col">序号</th>
+                            <th scope="col">时间</th>
+                            <th scope="col">操作</th>
+                            <th scope="col">模具编号</th>
+                            <th scope="col">模块编号</th>
+                            <th scope="col">出借人</th>
+                            <th scope="col">状态</th>
+                            <th scope="col">确认出库时间</th>
+                            <th scope="col">等待出库时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in all_operation_data %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ item.operation_time|localtime|date:"Y年m月d日 h:i A" }}</td>
+                            <td>{{ item.operation_type }}</td>
+                            <td>{{ item.record.mold.code }}</td>
+                            <td>
+                                {% for module_code in item.module_unique_codes %}
+                                    <div>{{ module_code }}</div>
+                                {% endfor %}
+                            </td>
+                            <td>{{ item.lender }}</td>
+                            <td>{{ item.status }}</td>
+                            <td>{{ item.confirmed_outbound_time|localtime|date:"Y年m月d日 h:i A" }}</td>
+                            <td>{{ item.waiting_hours }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+    
+                <!-- 分页控件 -->
+                <nav aria-label="All operations pagination">
+                    <ul class="pagination justify-content-center">
+                        {% if all_operations_page.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page_pending={{ pending_operations_page.number }}&page_all={{ all_operations_page.previous_page_number }}" aria-label="Previous">
+                                <span aria-hidden="true">&laquo;</span>
+                            </a>
+                        </li>
+                        {% endif %}
+                        <li class="page-item">
+                            <span class="page-link">{{ all_operations_page.number }} / {{ all_operations_page.paginator.num_pages }}</span>
+                        </li>
+                        {% if all_operations_page.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page_pending={{ pending_operations_page.number }}&page_all={{ all_operations_page.next_page_number }}" aria-label="Next">
+                                <span aria-hidden="true">&raquo;</span>
+                            </a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}
+
 {% block extra_js %}
 <script>
     code_length = 6;
-    // 监听输入框字符数变化，达到5位时触发筛选逻辑
+    // 监听输入框字符数变化，达到6位时触发筛选逻辑
     document.getElementById('moldSetCodeInbound').addEventListener('input', function() {
         console.log('Inbound input:', this.value);
         if (this.value.length >= code_length) {
@@ -412,7 +522,7 @@
             .then(response => response.json())
             .then(data => {
                 console.log('Inbound modules loaded:', data);
-                const moduleContainer = document.getElementById('inboundModuleContainer');
+                const moduleContainer = document.getElementById('inboundModuleContainer').querySelector('.d-flex');
                 moduleContainer.innerHTML = ''; // 清空旧的模块选项
                 
                 if (data.modules.length > 0) {
@@ -424,28 +534,28 @@
                         checkbox.name = 'modules';
                         checkbox.id = `inbound-module-${module.id}`;
                         checkbox.classList.add('form-check-input');
-
+    
                         const label = document.createElement('label');
                         label.htmlFor = `inbound-module-${module.id}`;
                         label.classList.add('form-check-label');
                         label.textContent = module.unique_code;
-
+    
                         const div = document.createElement('div');
                         div.classList.add('form-check', 'me-3');
                         div.appendChild(checkbox);
                         div.appendChild(label);
-
+    
                         moduleContainer.appendChild(div);
                     });
                     
                     document.getElementById('inboundModuleContainer').classList.remove('d-none');
                     document.getElementById('inboundPressCountContainer').classList.remove('d-none'); // 显示压制数量输入框
-
+    
                     // 添加复选框的事件监听器
                     document.querySelectorAll('#inboundModuleContainer input[type="checkbox"]').forEach(function(checkbox) {
                         checkbox.addEventListener('change', checkInboundFormValidity);
                     });
-
+    
                     checkInboundFormValidity();
                 } else {
                     //alert("没有可用的模块可供选择。");
@@ -462,7 +572,7 @@
             .then(response => response.json())
             .then(data => {
                 console.log('Outbound modules loaded:', data);
-                const moduleContainer = document.getElementById('outboundModuleContainer');
+                const moduleContainer = document.getElementById('outboundModuleContainer').querySelector('.d-flex');
                 moduleContainer.innerHTML = ''; // 清空旧的模块选项
                 
                 if (data.modules.length > 0) {
@@ -474,28 +584,28 @@
                         checkbox.name = 'modules';
                         checkbox.id = `outbound-module-${module.id}`;
                         checkbox.classList.add('form-check-input');
-        
+            
                         const label = document.createElement('label');
                         label.htmlFor = `outbound-module-${module.id}`;
                         label.classList.add('form-check-label');
                         label.textContent = module.unique_code;
-        
+            
                         const div = document.createElement('div');
                         div.classList.add('form-check', 'me-3');
                         div.appendChild(checkbox);
                         div.appendChild(label);
-        
+            
                         moduleContainer.appendChild(div);
                     });
                     
                     document.getElementById('outboundModuleContainer').classList.remove('d-none');
                     document.getElementById('lenderContainer').classList.remove('d-none'); // 显示出借人输入框
-
+    
                     // 添加复选框的事件监听器
                     document.querySelectorAll('#outboundModuleContainer input[type="checkbox"]').forEach(function(checkbox) {
                         checkbox.addEventListener('change', checkOutboundFormValidity);
                     });
-
+    
                     checkOutboundFormValidity();
                 } else {
                     //alert("没有可用的模块可供选择。");
@@ -512,9 +622,9 @@
             .then(response => response.json())
             .then(data => {
                 console.log('Damage modules loaded:', data);
-                const moduleContainer = document.getElementById('damageModuleContainer');
+                const moduleContainer = document.getElementById('damageModuleContainer').querySelector('.d-flex');
                 moduleContainer.innerHTML = ''; // 清空旧的模块选项
-
+    
                 if (data.modules.length > 0) {
                     data.modules.forEach(module => {
                         // 创建多选框选项
@@ -524,28 +634,28 @@
                         checkbox.name = 'modules';
                         checkbox.id = `damage-module-${module.id}`;
                         checkbox.classList.add('form-check-input');
-
+    
                         const label = document.createElement('label');
                         label.htmlFor = `damage-module-${module.id}`;
                         label.classList.add('form-check-label');
                         label.textContent = module.unique_code;
-
+    
                         const div = document.createElement('div');
                         div.classList.add('form-check', 'me-3');
                         div.appendChild(checkbox);
                         div.appendChild(label);
-
+    
                         moduleContainer.appendChild(div);
                     });
-
+    
                     document.getElementById('damageModuleContainer').classList.remove('d-none');
                     document.getElementById('damagePressCountContainer').classList.remove('d-none'); // 显示压制数量输入框
-
+    
                     // 添加复选框的事件监听器
                     document.querySelectorAll('#damageModuleContainer input[type="checkbox"]').forEach(function(checkbox) {
                         checkbox.addEventListener('change', checkDamageFormValidity);
                     });
-
+    
                     checkDamageFormValidity();
                 } else {
                     //alert("没有找到相关的模块。");
@@ -577,7 +687,7 @@
         // 只有当所有条件都满足时，启用保存按钮
         saveButton.disabled = !(moldSetCode.length > 0 && modules.length > 0 && isPressCountValid);
     }    
-
+    
     // 检查出库表单的有效性
     function checkOutboundFormValidity() {
         const moldSetCode = document.getElementById('moldSetCodeOutbound').value;
@@ -648,6 +758,34 @@
         .catch(error => {
             console.error('Error:', error);
         });
+    }
+    function scrapModule(uniqueCode) {
+        if (confirm("确定要报废模块 " + uniqueCode + " 吗？")) {
+            let actualUniqueCode = uniqueCode.split(': ').pop();
+            fetch("{% url 'scrap_module' 'dummy-code' %}".replace('dummy-code', actualUniqueCode), {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'Content-Type': 'application/json'
+                },
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    // 从表格中移除该行
+                    const row = document.getElementById('module-row-' + uniqueCode);
+                    if (row) {
+                        location.reload();  // 成功后刷新页面
+                    }
+                    alert("模块 " + uniqueCode + " 已成功报废。");
+                } else {
+                    console.error("报废失败，请重试！");
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+        }
     }
 </script>
 <script>
