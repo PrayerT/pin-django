@@ -217,7 +217,9 @@ def create_module(request, mold_set_id):
         number = 1
         while number in existing_numbers:
             number += 1
-        unique_code = f"{mold_set.code}-{location_code}-{number}"
+        formatted_number = f"{number:02}"
+        unique_code = f"{mold_set.code}-{location_code}-{formatted_number}"
+        # unique_code = f"{mold_set.code}-{location_code}-{number}"
 
         # 创建模块
         module = MoldModule.objects.create(
