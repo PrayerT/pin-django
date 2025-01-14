@@ -273,12 +273,11 @@ def delete(request, id):
 def update(request, id):
     mold_set = get_object_or_404(MoldSet, id=id)
     if request.method == 'POST':
-        # Update attributes
-        for attribute, value in request.POST.items():
-            if attribute == 'csrfmiddlewaretoken':
-                continue
+        # 注意这里不再用 request.POST，而是手动解析 JSON
+        data = json.loads(request.body.decode('utf-8'))
+        for attribute, value in data.items():
             setattr(mold_set, attribute, value)
-        
+
         # Check for code uniqueness
         if MoldSet.objects.filter(code=mold_set.code).exclude(id=mold_set.id).exists():
             error_message = '该模具套装编号已存在，请选择其他编号。'
