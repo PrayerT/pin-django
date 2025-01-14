@@ -589,8 +589,8 @@
                             deleteBtn.classList.add('btn', 'btn-danger', 'btn-sm', 'px-3', 'ms-2');
                             deleteBtn.setAttribute('data-bs-toggle', 'modal');
                             deleteBtn.setAttribute('data-bs-target', '#deleteMoldSet');
-                            // 注意此处要与后端路由相匹配
-                            deleteBtn.setAttribute('data-delete-url', `/moldset/delete/${mold_set.id}/`); 
+                            // 修改这行，删除 '' 前缀
+                            deleteBtn.setAttribute('data-delete-url', `/tables/delete/${mold_set.id}/`); 
                             deleteBtn.innerHTML = '<i class="fas fa-trash-alt"></i>';
                             actionCell.appendChild(deleteBtn);
 
