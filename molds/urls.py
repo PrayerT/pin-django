@@ -23,6 +23,8 @@ urlpatterns = [
     path('employee-operations/get-inbound-modules/<str:mold_set_code>/', views.get_inbound_modules, name='get_inbound_modules'),
     path('employee-operations/get-outbound-modules/<str:mold_set_code>/', views.get_outbound_modules, name='get_outbound_modules'),
 
+    path('moldset-codes/', views.get_moldset_codes, name='get_moldset_codes'),
+
     path('test_module_pass/<int:module_id>/', views.test_module_pass, name='test_module_pass'),
     path('test_module_fail/<int:module_id>/', views.test_module_fail, name='test_module_fail'),
     # Authentication -> Register

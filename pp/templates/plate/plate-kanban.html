@@ -1,0 +1,390 @@
+{% extends 'layouts/base.html' %}
+{% load static %}
+
+{% block extrastyle %}
+<style>
+  .kanban-container {
+    width: 100% !important; /* 自动调整宽度 */
+    height: 80vh; /* 高度占据屏幕 */
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    justify-content: normal;
+    align-items: normal;
+    flex-wrap: initial;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 10px;
+    padding: 10px;
+  }
+  .kanban-board {
+    width: auto !important;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .task-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .autocomplete-container {
+    position: relative;
+  }
+  .autocomplete-items {
+    position: absolute;
+    border: 1px solid #d4d4d4;
+    border-top: none;
+    z-index: 99;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background-color: #fff;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+  .autocomplete-items div {
+    padding: 10px;
+    cursor: pointer;
+  }
+  .autocomplete-items div:hover {
+    background-color: #e9e9e9;
+  }
+  button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .kanban-board .kanban-drag {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+</style>
+{% endblock extrastyle %}
+
+{% block content %}
+<div class="container-fluid p-0" style="height: 100vh;">
+  <div class="py-2 min-vh-100" style="overflow-x: auto;">
+    <div id="myKanban"></div>
+    <button id="saveKanbanBtn" class="btn bg-gradient-success btn-lg mx-auto d-block" onclick="saveKanban()">安排生产</button>
+  </div>
+</div>
+
+<!-- 新建任务 Modal -->
+<div class="modal fade" id="new-task-modal" tabindex="-1" role="dialog" aria-labelledby="newTaskModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="newTaskModalLabel">添加任务</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <form id="new-task-form">
+          <div class="mb-3 autocomplete-container">
+            <label for="factory-no" class="form-label">厂号</label>
+            <input type="text" class="form-control" id="factory-no" placeholder="请输入厂号" required>
+            <div id="autoCompleteList" class="autocomplete-items" style="display:none;"></div>
+          </div>
+          <div class="mb-3">
+            <label for="product-qty" class="form-label">产品数量</label>
+            <input type="number" class="form-control" id="product-qty" placeholder="请输入产品数量" required>
+          </div>
+          <div class="text-end">
+            <button id="newTaskSaveBtn" type="submit" class="btn btn-primary" disabled>保存</button>
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 任务详情（修改） Modal -->
+<div class="modal fade" id="task-detail-modal" tabindex="-1" role="dialog" aria-labelledby="taskDetailModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="taskDetailModalLabel">任务详情</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <form id="task-detail-form">
+          <input type="hidden" id="task-id">
+          <div class="mb-3 autocomplete-container">
+            <label for="edit-factory-no" class="form-label">厂号</label>
+            <input type="text" class="form-control" id="edit-factory-no" placeholder="请输入厂号" required>
+            <div id="autoCompleteListEdit" class="autocomplete-items" style="display:none;"></div>
+          </div>
+          <div class="mb-3">
+            <label for="edit-product-qty" class="form-label">产品数量</label>
+            <input type="number" class="form-control" id="edit-product-qty" required>
+          </div>
+          <div class="text-end">
+            <button id="detailTaskSaveBtn" type="submit" class="btn btn-primary" disabled>保存修改</button>
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<script>
+  let currentBoardIdForNewTask = null;
+  let validMoldsetCodes = [];
+
+  document.addEventListener("DOMContentLoaded", function() {
+    // 加载厂号数据
+    fetch('/molds/moldset-codes/')
+      .then(response => response.json())
+      .then(data => {
+        validMoldsetCodes = data.codes;
+        console.log("获取到的 moldset codes:", data.codes);
+      })
+      .catch(error => {
+        console.error("加载 moldset codes 失败:", error);
+      });
+      
+    initAutocomplete("factory-no", "autoCompleteList");
+    initAutocomplete("edit-factory-no", "autoCompleteListEdit");
+
+    const newTaskForm = document.getElementById("new-task-form");
+    newTaskForm.addEventListener("input", function() {
+      const factoryNo = document.getElementById("factory-no").value.trim();
+      const productQty = document.getElementById("product-qty").value.trim();
+      document.getElementById("newTaskSaveBtn").disabled = (factoryNo === "" || productQty === "");
+    });
+    
+    const taskDetailForm = document.getElementById("task-detail-form");
+    taskDetailForm.addEventListener("input", function() {
+      const factoryNo = document.getElementById("edit-factory-no").value.trim();
+      const productQty = document.getElementById("edit-product-qty").value.trim();
+      document.getElementById("detailTaskSaveBtn").disabled = (factoryNo === "" || productQty === "");
+    });
+    
+    // 延时加载服务器保存的看板数据，确保 jKanban 初始化完成
+    setTimeout(loadBoardData, 500);
+  });
+
+  function initAutocomplete(inputId, listId) {
+    const inputElem = document.getElementById(inputId);
+    const listElem = document.getElementById(listId);
+    
+    inputElem.addEventListener("input", function() {
+      const val = this.value;
+      listElem.innerHTML = "";
+      if (!val) {
+        listElem.style.display = "none";
+        return;
+      }
+      const suggestions = validMoldsetCodes.filter(code =>
+        code.toLowerCase().includes(val.toLowerCase())
+      );
+      if (suggestions.length === 0) {
+        listElem.style.display = "none";
+        return;
+      }
+      suggestions.forEach(code => {
+        const div = document.createElement("div");
+        div.textContent = code;
+        div.addEventListener("click", function() {
+          inputElem.value = code;
+          listElem.innerHTML = "";
+          listElem.style.display = "none";
+          inputElem.dispatchEvent(new Event("input"));
+        });
+        listElem.appendChild(div);
+      });
+      listElem.style.display = "block";
+    });
+    
+    inputElem.addEventListener("blur", function() {
+      setTimeout(() => { listElem.style.display = "none"; }, 200);
+    });
+    
+    inputElem.addEventListener("focus", function() {
+      inputElem.dispatchEvent(new Event("input"));
+    });
+  }
+
+  window.kanban = new jKanban({
+    element  : "#myKanban",
+    gutter   : "10px",
+    addItemButton: true,
+    buttonClick: function(el, boardId) {
+      currentBoardIdForNewTask = boardId;
+      var newTaskModal = new bootstrap.Modal(document.getElementById("new-task-modal"));
+      newTaskModal.show();
+    },
+    click: function(el) {
+      var taskId = el.getAttribute("data-eid");
+      var container = el.querySelector('div[data-factory]');
+      var factoryNo = container.getAttribute("data-factory");
+      var productQty = container.getAttribute("data-qty");
+      document.getElementById("task-id").value = taskId;
+      document.getElementById("edit-factory-no").value = factoryNo;
+      document.getElementById("edit-product-qty").value = productQty;
+      var taskDetailModal = new bootstrap.Modal(document.getElementById("task-detail-modal"));
+      taskDetailModal.show();
+    },
+    boards: [
+      {
+        id: "_today",
+        title: "今日任务",
+        item: []
+      },
+      {
+        id: "_tomorrow",
+        title: "明日任务",
+        item: []
+      },
+      {
+        id: "_total",
+        title: "总任务",
+        item: []
+      },
+      {
+        id: "_urgent",
+        title: "紧急任务",
+        item: []
+      }
+    ]
+  });
+
+  if (window.kanban) {
+    window.kanban.getBoardElements = function() {
+      return this.boardContainer.map(boardEl => {
+        if (boardEl.classList.contains('kanban-drag')) {
+          return boardEl;
+        } else {
+          return boardEl.querySelector('.kanban-drag');
+        }
+      });
+    };
+    console.log("覆盖后的 getBoardElements 已生效:", window.kanban.getBoardElements());
+  }
+  
+  document.getElementById("new-task-form").addEventListener("submit", function(e) {
+    e.preventDefault();
+    var factoryNo = document.getElementById("factory-no").value;
+    var productQty = document.getElementById("product-qty").value;
+    var newTaskId = "_" + factoryNo.toLowerCase().replace(/ /g, "_") + currentBoardIdForNewTask;
+    window.kanban.addElement(currentBoardIdForNewTask, {
+      id: newTaskId,
+      title: 
+        '<div class="task-card" data-factory="'+ factoryNo +'" data-qty="'+ productQty +'" style="display: flex; justify-content: space-between; align-items: center;">' +
+          '<span>厂号：' + factoryNo + ' 数量：' + productQty + '</span>' +
+          '<button class="btn btn-sm btn-outline-danger" onclick="completeTask(event, this)">x</button>' +
+        '</div>'
+    });
+    bootstrap.Modal.getInstance(document.getElementById("new-task-modal")).hide();
+    document.getElementById("new-task-form").reset();
+  });
+  
+  document.getElementById("task-detail-form").addEventListener("submit", function(e) {
+    e.preventDefault();
+    var taskId = document.getElementById("task-id").value;
+    var factoryNo = document.getElementById("edit-factory-no").value;
+    var productQty = document.getElementById("edit-product-qty").value;
+    window.kanban.replaceElement(taskId, {
+      title: 
+        '<div class="task-card" data-factory="'+ factoryNo +'" data-qty="'+ productQty +'" style="display: flex; justify-content: space-between; align-items: center;">' +
+          '<span>厂号：' + factoryNo + ' 数量：' + productQty + '</span>' +
+          '<button class="btn btn-sm btn-outline-danger" onclick="completeTask(event, this)">x</button>' +
+        '</div>'
+    });
+    bootstrap.Modal.getInstance(document.getElementById("task-detail-modal")).hide();
+  });
+  
+  function completeTask(e, btn) {
+    e.stopPropagation();
+    var itemElement = btn.closest('.kanban-item');
+    if (itemElement) {
+      var taskId = itemElement.getAttribute('data-eid');
+      window.kanban.removeElement(taskId);
+    }
+  }
+  
+  function loadBoardData() {
+    fetch('load-boards/')
+      .then(response => response.json())
+      .then(data => {
+        if (data.error) {
+          console.error("加载看板数据失败:", data.error);
+          return;
+        }
+        console.log("加载看板数据成功:", data.tasks);
+        data.tasks.forEach(task => {
+          let boardId = task.board;
+          let taskId = "_" + task.code.toLowerCase().replace(/\s/g, "_") + "_" + Math.random().toString(36).substr(2, 5);
+          let titleHTML = '<div class="task-card" data-factory="'+ task.code +'" data-qty="'+ task.needed_product_sets +'" style="display: flex; justify-content: space-between; align-items: center;">' +
+                          '<span>厂号：' + task.code + ' 数量：' + task.needed_product_sets + '</span>' +
+                          '<button class="btn btn-sm btn-outline-danger" onclick="completeTask(event, this)">x</button>' +
+                          '</div>';
+          window.kanban.addElement(boardId, {
+            id: taskId,
+            title: titleHTML
+          });
+        });
+      })
+      .catch(error => {
+        console.error("加载看板数据发生异常:", error);
+      });
+  }
+  
+  function saveKanban() {
+    console.log("开始保存，看板 DOM 结构：", document.getElementById("myKanban").innerHTML);
+    console.log("window.kanban 对象：", window.kanban);
+    try {
+      const boardElements = window.kanban.getBoardElements();
+      console.log("获取到的 boardElements：", boardElements);
+      const allTasks = [];
+      boardElements.forEach((board) => {
+        const boardId = board.closest('.kanban-board').getAttribute('data-id');
+        const taskItems = Array.from(board.childNodes).filter(item => {
+          return item.querySelector && item.querySelector('div[data-factory]');
+        });
+        if (taskItems.length === 0) {
+          allTasks.push({
+            code: "",
+            needed_product_sets: 0,
+            board: boardId
+          });
+          console.log(`看板 ${boardId} 内没有任务，添加空记录`);
+        } else {
+          taskItems.forEach(item => {
+            const factoryDiv = item.querySelector('div[data-factory]');
+            if (!factoryDiv) return;
+            allTasks.push({
+              code: factoryDiv.getAttribute('data-factory'),
+              needed_product_sets: parseInt(factoryDiv.getAttribute('data-qty'), 10),
+              board: item.closest('.kanban-board').getAttribute('data-id')
+            });
+          });
+        }
+      });
+      console.log("最终收集到的任务数据:", allTasks);
+      fetch('save-changes/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tasks: allTasks })
+      })
+      .then(res => res.json())
+      .then(data => {
+        console.log("服务器响应的数据:", data);
+        alert(data.message || data.error);
+      })
+      .catch(error => {
+        console.error("发送请求发生错误:", error);
+      });
+    } catch (error) {
+      console.error("保存过程中发生错误：", error);
+    }
+  }
+</script>
+{% endblock extra_js %}

@@ -900,3 +900,10 @@ def test_module_fail(request, module_id):
     operation_record.mold_modules.set([module])
 
     return redirect('employee_operations')
+
+def get_moldset_codes(request):
+    """
+    返回所有 MoldSet 实例的 code，用于前端厂号自动填充。
+    """
+    moldset_codes = list(MoldSet.objects.values_list('code', flat=True))
+    return JsonResponse({'codes': moldset_codes})

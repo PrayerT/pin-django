@@ -1,0 +1,501 @@
+{% extends 'layouts/base.html' %}
+{% load static %}
+
+{% block extrastyle %}
+<style>
+  .kanban-container {
+    width: 100% !important;
+    height: 80vh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    justify-content: normal;
+    align-items: normal;
+    flex-wrap: initial;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 10px;
+    padding: 10px;
+  }
+  .kanban-board {
+    width: auto !important;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .task-card {
+    display: flex;
+    flex-direction: column;
+    position: relative; /* 使子元素的绝对定位相对于此元素 */
+  }
+  .task-card .task-main {
+    font-weight: bold;
+  }
+  .task-card .task-secondary {
+    font-size: 0.9em;
+    color: gray;
+  }
+  .autocomplete-container {
+    position: relative;
+  }
+  .autocomplete-items {
+    position: absolute;
+    border: 1px solid #d4d4d4;
+    border-top: none;
+    z-index: 99;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background-color: #fff;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+  .autocomplete-items div {
+    padding: 10px;
+    cursor: pointer;
+  }
+  .autocomplete-items div:hover {
+    background-color: #e9e9e9;
+  }
+  button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .kanban-board .kanban-drag {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  /* 样式调整进度条 */
+  .progress-wrapper {
+    margin-top: 5px;
+  }
+  .progress-info {
+    margin-bottom: 3px;
+  }
+  .progress {
+    height: 8px;
+  }
+  /* 删除按钮固定在右上角 */
+  .task-card .delete-btn {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    background: transparent;
+    border: none;
+    font-size: 1rem;
+    color: #dc3545;
+    cursor: pointer;
+  }
+  .task-card .delete-btn:hover {
+    color: #a71d2a;
+  }
+</style>
+{% endblock extrastyle %}
+
+{% block content %}
+<div class="container-fluid p-0" style="height: 100vh;">
+  <div class="py-2 min-vh-100" style="overflow-x: auto;">
+    <div id="moldKanban"></div>
+    <button id="saveKanbanBtn" class="btn bg-gradient-warning btn-lg mx-auto d-block" onclick="saveKanban()">模具安排</button>
+  </div>
+</div>
+
+<!-- 新建任务 Modal -->
+<div class="modal fade" id="new-task-modal" tabindex="-1" role="dialog" aria-labelledby="newTaskModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="newTaskModalLabel">添加任务</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <form id="new-task-form">
+          <div class="mb-3 autocomplete-container">
+            <label for="code" class="form-label">厂号</label>
+            <input type="text" class="form-control" id="code" placeholder="请输入厂号" required>
+            <div id="autoCompleteList" class="autocomplete-items" style="display:none;"></div>
+          </div>
+          <div class="mb-3">
+            <label for="needed_moldsets" class="form-label">需要套数</label>
+            <input type="number" class="form-control" id="needed_moldsets" placeholder="请输入需要套数" required>
+          </div>
+          <div class="text-end">
+            <button id="newTaskSaveBtn" type="submit" class="btn btn-primary" disabled>保存</button>
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 任务详情（修改） Modal -->
+<div class="modal fade" id="task-detail-modal" tabindex="-1" role="dialog" aria-labelledby="taskDetailModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="taskDetailModalLabel">任务详情</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <form id="task-detail-form">
+          <input type="hidden" id="task-id">
+          <div class="mb-3 autocomplete-container">
+            <label for="edit-code" class="form-label">厂号</label>
+            <input type="text" class="form-control" id="edit-code" placeholder="请输入厂号" required>
+            <div id="autoCompleteListEdit" class="autocomplete-items" style="display:none;"></div>
+          </div>
+          <div class="mb-3">
+            <label for="edit-needed_moldsets" class="form-label">需要套数</label>
+            <input type="number" class="form-control" id="edit-needed_moldsets" placeholder="请输入需要套数" required>
+          </div>
+          <div class="text-end">
+            <button id="detailTaskSaveBtn" type="submit" class="btn btn-primary" disabled>保存修改</button>
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<script>
+  let currentBoardIdForNewTask = null;
+  let validMoldsetCodes = [];
+
+  // 根据"需要套数"和"现有套数"计算进度百分比并返回进度条HTML
+  function getProgressBarHtml(needed, current) {
+    let progress = 0;
+    if (needed > 0) {
+      progress = current / needed;
+    }
+    let progressPercent = Math.round(progress * 100);
+    let barClass = "bg-gradient-success";
+    if (progress < 0.4) {
+      barClass = "bg-gradient-danger";
+    } else if (progress < 0.7) {
+      barClass = "bg-gradient-warning";
+    }
+    return '<div class="progress-wrapper">' +
+           '  <div class="progress-info">' +
+           '    <div class="progress-percentage"><span class="text-sm font-weight-bold">' + progressPercent + '%</span></div>' +
+           '  </div>' +
+           '  <div class="progress">' +
+           '    <div class="progress-bar ' + barClass + '" role="progressbar" aria-valuenow="' + progressPercent + '" aria-valuemin="0" aria-valuemax="100" style="width: ' + progressPercent + '%;"></div>' +
+           '  </div>' +
+           '</div>';
+  }
+
+  document.addEventListener("DOMContentLoaded", function() {
+    // 加载厂号数据接口
+    fetch('/molds/moldset-codes/')
+      .then(response => response.json())
+      .then(data => {
+        validMoldsetCodes = data.codes;
+        console.log("获取到的 moldset codes:", data.codes);
+      })
+      .catch(error => {
+        console.error("加载 moldset codes 失败:", error);
+      });
+      
+    initAutocomplete("code", "autoCompleteList");
+    initAutocomplete("edit-code", "autoCompleteListEdit");
+
+    const newTaskForm = document.getElementById("new-task-form");
+    newTaskForm.addEventListener("input", function() {
+      const code = document.getElementById("code").value.trim();
+      const neededMoldsets = document.getElementById("needed_moldsets").value.trim();
+      document.getElementById("newTaskSaveBtn").disabled = (code === "" || neededMoldsets === "");
+    });
+    
+    const taskDetailForm = document.getElementById("task-detail-form");
+    taskDetailForm.addEventListener("input", function() {
+      const code = document.getElementById("edit-code").value.trim();
+      const neededMoldsets = document.getElementById("edit-needed_moldsets").value.trim();
+      document.getElementById("detailTaskSaveBtn").disabled = (code === "" || neededMoldsets === "");
+    });
+    
+    // 延时加载服务器数据，确保 jKanban 初始化完成
+    setTimeout(loadBoardData, 500);
+  });
+
+  function initAutocomplete(inputId, listId) {
+    const inputElem = document.getElementById(inputId);
+    const listElem = document.getElementById(listId);
+    
+    inputElem.addEventListener("input", function() {
+      const val = this.value;
+      listElem.innerHTML = "";
+      if (!val) {
+        listElem.style.display = "none";
+        return;
+      }
+      const suggestions = validMoldsetCodes.filter(code =>
+        code.toLowerCase().includes(val.toLowerCase())
+      );
+      if (suggestions.length === 0) {
+        listElem.style.display = "none";
+        return;
+      }
+      suggestions.forEach(code => {
+        const div = document.createElement("div");
+        div.textContent = code;
+        div.addEventListener("click", function() {
+          inputElem.value = code;
+          listElem.innerHTML = "";
+          listElem.style.display = "none";
+          inputElem.dispatchEvent(new Event("input"));
+        });
+        listElem.appendChild(div);
+      });
+      listElem.style.display = "block";
+    });
+    
+    inputElem.addEventListener("blur", function() {
+      setTimeout(() => { listElem.style.display = "none"; }, 200);
+    });
+    
+    inputElem.addEventListener("focus", function() {
+      inputElem.dispatchEvent(new Event("input"));
+    });
+  }
+
+  window.kanban = new jKanban({
+    element: "#moldKanban",
+    gutter: "10px",
+    addItemButton: true,
+    buttonClick: function(el, boardId) {
+      currentBoardIdForNewTask = boardId;
+      var newTaskModal = new bootstrap.Modal(document.getElementById("new-task-modal"));
+      newTaskModal.show();
+    },
+    click: function(el) {
+      var taskId = el.getAttribute("data-eid");
+      // 从 task-card 中获取相关数据属性
+      var taskCard = el.querySelector('div.task-card');
+      var factoryNo = taskCard.getAttribute("data-factory");
+      var neededSets = taskCard.getAttribute("data-needed");
+      document.getElementById("task-id").value = taskId;
+      document.getElementById("edit-code").value = factoryNo;
+      document.getElementById("edit-needed_moldsets").value = neededSets;
+      var taskDetailModal = new bootstrap.Modal(document.getElementById("task-detail-modal"));
+      taskDetailModal.show();
+    },
+    boards: [
+      {
+        id: "_today",
+        title: "今日任务",
+        item: []
+      },
+      {
+        id: "_tomorrow",
+        title: "明日任务",
+        item: []
+      },
+      {
+        id: "_total",
+        title: "总任务",
+        item: []
+      },
+      {
+        id: "_priority",
+        title: "待安排任务",
+        item: []
+      }
+    ]
+  });
+
+  if (window.kanban) {
+    window.kanban.getBoardElements = function() {
+      return this.boardContainer.map(boardEl => {
+        if (boardEl.classList.contains('kanban-drag')) {
+          return boardEl;
+        } else {
+          return boardEl.querySelector('.kanban-drag');
+        }
+      });
+    };
+    console.log("覆盖后的 getBoardElements 已生效:", window.kanban.getBoardElements());
+  }
+
+  async function fetchMoldsetData(code) {
+    try {
+      const res = await fetch(`/plate/moldset_info?code=${code}`);
+      if (!res.ok) throw new Error("获取模具套装信息失败");
+      return await res.json();
+    } catch (error) {
+      console.error("请求 moldset_info 出错:", error);
+      return null;
+    }
+  }
+
+  document.getElementById("new-task-form").addEventListener("submit", async function(e) {
+    e.preventDefault();
+    const code = document.getElementById("code").value;
+    const neededMoldsets = document.getElementById("needed_moldsets").value;
+    const moldsetData = await fetchMoldsetData(code) || {};
+    const currentSets = moldsetData.available_sets || 0;
+    const personInCharge = moldsetData.person_in_charge || "待定";
+    const neededProductSets = 0;
+    var newTaskId = "_" + code.toLowerCase().replace(/ /g, "_") + currentBoardIdForNewTask;
+    const progressHtml = getProgressBarHtml(parseInt(neededMoldsets), currentSets);
+    const titleHTML =
+      '<div class="task-card" data-factory="'+ code +'" data-needed="'+ neededMoldsets +'" data-current="'+ currentSets +'">' +
+        '<div class="task-main">厂号：' + code + '，需要套数：' + neededMoldsets + '，产品套数：' + neededProductSets + '</div>' +
+        '<div class="task-secondary">现有套数：' + currentSets + '，负责人：' + personInCharge + '</div>' +
+        progressHtml +
+        '<button class="delete-btn" onclick="completeTask(event, this)">删除</button>' +
+      '</div>';
+    window.kanban.addElement(currentBoardIdForNewTask, {
+      id: newTaskId,
+      title: titleHTML
+    });
+    bootstrap.Modal.getInstance(document.getElementById("new-task-modal")).hide();
+    document.getElementById("new-task-form").reset();
+  });
+  
+  document.getElementById("task-detail-form").addEventListener("submit", async function(e) {
+    e.preventDefault();
+    const taskId = document.getElementById("task-id").value;
+    const code = document.getElementById("edit-code").value;
+    const neededMoldsets = document.getElementById("edit-needed_moldsets").value;
+    const moldsetData = await fetchMoldsetData(code) || {};
+    const currentSets = moldsetData.available_sets || 0;
+    const personInCharge = moldsetData.person_in_charge || "待定";
+    const neededProductSets = 0;
+    const progressHtml = getProgressBarHtml(parseInt(neededMoldsets), currentSets);
+    const titleHTML =
+      '<div class="task-card" data-factory="'+ code +'" data-needed="'+ neededMoldsets +'" data-current="'+ currentSets +'">' +
+        '<div class="task-main">厂号：' + code + '，需要套数：' + neededMoldsets + '，产品套数：' + neededProductSets + '</div>' +
+        '<div class="task-secondary">现有套数：' + currentSets + '，负责人：' + personInCharge + '</div>' +
+        progressHtml +
+        '<button class="delete-btn" onclick="completeTask(event, this)">删除</button>' +
+      '</div>';
+    window.kanban.replaceElement(taskId, {
+      title: titleHTML
+    });
+    bootstrap.Modal.getInstance(document.getElementById("task-detail-modal")).hide();
+  });
+  
+  function completeTask(e, btn) {
+    e.stopPropagation();
+    var itemElement = btn.closest('.kanban-item');
+    if(itemElement) {
+      var taskId = itemElement.getAttribute('data-eid');
+      window.kanban.removeElement(taskId);
+    }
+  }
+  
+  function loadBoardData() {
+    fetch('load-boards/')
+      .then(response => response.json())
+      .then(data => {
+        if(data.error) {
+          console.error("加载看板数据失败:", data.error);
+          return;
+        }
+        console.log("加载看板数据成功:", data.tasks);
+        data.tasks.forEach(task => {
+          let boardId = task.board_mold;
+          let taskId = "_" + task.code.toLowerCase().replace(/\s/g, "_") + "_" + Math.random().toString(36).substr(2, 5);
+          let progressHtml = getProgressBarHtml(parseInt(task.needed_moldsets), parseInt(task.available_sets));
+          let titleHTML =
+            '<div class="task-card" data-factory="'+ task.code +'" data-needed="'+ task.needed_moldsets +'" data-current="'+ task.available_sets +'" style="display: flex; flex-direction: column;">' +
+              '<div class="task-main">厂号：' + task.code + '，需要套数：' + task.needed_moldsets + '，产品套数：' + task.needed_product_sets + '</div>' +
+              '<div class="task-secondary">现有套数：' + task.available_sets + '，负责人：' + (task.person_in_charge || "待定") + '</div>' +
+              progressHtml +
+              '<button class="delete-btn" onclick="completeTask(event, this)">删除</button>' +
+            '</div>';
+          window.kanban.addElement(boardId, {
+            id: taskId,
+            title: titleHTML
+          });
+        });
+      })
+      .catch(error => {
+        console.error("加载看板数据发生异常:", error);
+      });
+  }
+  
+  function saveKanban() {
+    console.log("开始保存，看板 DOM 结构：", document.getElementById("moldKanban").innerHTML);
+    console.log("window.kanban 对象：", window.kanban);
+    try {
+      const boardElements = window.kanban.getBoardElements();
+      console.log("获取到的 boardElements：", boardElements);
+      const allTasks = [];
+      boardElements.forEach((board) => {
+        const boardId = board.closest('.kanban-board').getAttribute('data-id');
+        const taskItems = Array.from(board.childNodes).filter(item => {
+          return item.querySelector && item.querySelector('div.task-card');
+        });
+        if (taskItems.length === 0) {
+          allTasks.push({
+            code: "",
+            needed_moldsets: 0,
+            board_mold: boardId,
+            available_sets: 0
+          });
+          console.log(`看板 ${boardId} 内没有任务，添加空记录`);
+        } else {
+          taskItems.forEach(item => {
+            const taskCard = item.querySelector('div.task-card');
+            if (!taskCard) return;
+            allTasks.push({
+              code: taskCard.getAttribute('data-factory'),
+              needed_moldsets: parseInt(taskCard.getAttribute('data-needed'), 10),
+              board_mold: item.closest('.kanban-board').getAttribute('data-id'),
+              available_sets: parseInt(taskCard.getAttribute('data-current'), 10)
+            });
+          });
+        }
+      });
+      console.log("最终收集到的任务数据:", allTasks);
+      fetch('save-changes/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tasks: allTasks })
+      })
+      .then(res => res.json())
+      .then(data => {
+        console.log("服务器响应的数据:", data);
+        alert(data.message || data.error);
+      })
+      .catch(error => {
+        console.error("发送请求发生错误:", error);
+      });
+    } catch (error) {
+      console.error("保存过程中发生错误：", error);
+    }
+  }
+  
+  // 根据需要套数和现有套数返回带有动态颜色进度条的 HTML
+  function getProgressBarHtml(needed, current) {
+    let progress = 0;
+    if (needed > 0) {
+      progress = current / needed;
+    }
+    let progressPercent = Math.round(progress * 100);
+    let barClass = "bg-gradient-success";
+    if (progress < 0.4) {
+      barClass = "bg-gradient-danger";
+    } else if (progress < 0.7) {
+      barClass = "bg-gradient-warning";
+    }
+    return '<div class="progress-wrapper">' +
+           '  <div class="progress-info">' +
+           '    <div class="progress-percentage"><span class="text-sm font-weight-bold">' + progressPercent + '%</span></div>' +
+           '  </div>' +
+           '  <div class="progress">' +
+           '    <div class="progress-bar ' + barClass + '" role="progressbar" aria-valuenow="' + progressPercent + '" aria-valuemin="0" aria-valuemax="100" style="width: ' + progressPercent + '%;"></div>' +
+           '  </div>' +
+           '</div>';
+  }
+</script>
+{% endblock extra_js %}
