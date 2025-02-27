@@ -339,7 +339,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% for item in damage_operation_data %}
+                        {% for item in damage_operations_page %}
                         <tr id="module-row-{{ item.module_unique_code }}">
                             <td>{{ forloop.counter }}</td>
                             <td>{{ item.operation_time|localtime|date:"Y年m月d日 h:i A" }}</td>
@@ -355,6 +355,29 @@
                         {% endfor %}
                     </tbody>
                 </table>
+
+                <!-- 添加分页控件 -->
+                <nav aria-label="Damage records pagination">
+                    <ul class="pagination justify-content-center">
+                        {% if damage_operations_page.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page_damage={{ damage_operations_page.previous_page_number }}" aria-label="Previous">
+                                <span aria-hidden="true">&laquo;</span>
+                            </a>
+                        </li>
+                        {% endif %}
+                        <li class="page-item">
+                            <span class="page-link">{{ damage_operations_page.number }} / {{ damage_operations_page.paginator.num_pages }}</span>
+                        </li>
+                        {% if damage_operations_page.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page_damage={{ damage_operations_page.next_page_number }}" aria-label="Next">
+                                <span aria-hidden="true">&raquo;</span>
+                            </a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
             </div>
         </div>
     </div>
@@ -789,17 +812,31 @@
     }
 </script>
 <script>
-    // 在页面卸载前保存滚动位置
+    // 在页面卸载前保存滚动位置和当前激活的标签页
     window.addEventListener("beforeunload", function() {
         sessionStorage.setItem("scrollPosition", window.pageYOffset);
+        // 保存当前激活的标签页
+        const activeTab = document.querySelector('.nav-link.active');
+        if (activeTab) {
+            sessionStorage.setItem("activeTab", activeTab.getAttribute('href'));
+        }
     });
 
-    // 在页面加载后恢复滚动位置
+    // 在页面加载后恢复滚动位置和激活的标签页
     window.addEventListener("load", function() {
+        // 恢复滚动位置
         var scrollPosition = sessionStorage.getItem("scrollPosition");
         if (scrollPosition !== null) {
             window.scrollTo(0, scrollPosition);
             sessionStorage.removeItem("scrollPosition");
+        }
+
+        // 恢复激活的标签页
+        var activeTabId = sessionStorage.getItem("activeTab");
+        if (activeTabId) {
+            const tab = new bootstrap.Tab(document.querySelector(`a[href="${activeTabId}"]`));
+            tab.show();
+            sessionStorage.removeItem("activeTab");
         }
     });
 </script>
