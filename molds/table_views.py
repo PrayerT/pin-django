@@ -149,18 +149,6 @@ def table_datatables(request):
         if form.is_valid():
             return post_request_handling(request, form)
     
-    # 获取报损记录的页码
-    damage_page = request.GET.get('page_damage', 1)
-    
-    # 对报损记录进行分页处理
-    damage_paginator = Paginator(damage_operation_data, items)  # 使用与其他表格相同的每页条数
-    try:
-        damage_operations_page = damage_paginator.page(damage_page)
-    except PageNotAnInteger:
-        damage_operations_page = damage_paginator.page(1)
-    except EmptyPage:
-        damage_operations_page = damage_paginator.page(damage_paginator.num_pages)
-
     context = {
         'segment': 'tables',
         'parent': 'apps',
@@ -171,7 +159,6 @@ def table_datatables(request):
         'field_names': field_names,
         'filter_instance': filter_instance,
         'items': items,
-        'damage_operations_page': damage_operations_page,  # 添加分页后的报损记录到上下文
     }
     
     # 添加分区映射
