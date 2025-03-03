@@ -45,7 +45,7 @@
       </a>
       <div class="collapse" id="moldProductionMenu">
         <ul class="nav ms-4 ps-3">
-          <li class="nav-item {% if 'kanban_view' in parent %}active{% endif %}">
+          {% comment %} <li class="nav-item {% if 'kanban_view' in parent %}active{% endif %}">
             <a class="nav-link" href="{% url 'kanban_view' %}">
               <span class="nav-link-text">生产安排</span>
             </a>
@@ -54,7 +54,7 @@
             <a class="nav-link" href="{% url 'mold_view' %}">
               <span class="nav-link-text">模具安排</span>
             </a>
-          </li>
+          </li> {% endcomment %}
           {% comment %} <li class="nav-item {% if 'big_screen_preview' in parent %}active{% endif %}">
             <a class="nav-link" href="{% url 'big_screen_preview' %}">
               <span class="nav-link-text">大屏预览</span>
