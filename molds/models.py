@@ -5,10 +5,11 @@ from django.contrib.auth.models import User
 class MoldSet(models.Model):
 
     PERSON_IN_CHARGE_CHOICES = [
-        ('黄振荣，施耀辉', '黄振荣，施耀辉'),
+        ('黄振荣，施耀辉', '黄振荣'),
         ('周洪健', '周洪健'),
         ('陆李铭', '陆李铭'),
-        ('陆水春', '陆水春'),
+        ('陆水春', '施耀辉'),
+        ('顾春辉', '顾春辉'),
         ('未定', '未定'),
     ]
     
