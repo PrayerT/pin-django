@@ -9,7 +9,7 @@ from .models import *
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.core.paginator import Paginator
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.views.decorators.http import require_POST
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 
@@ -204,15 +204,49 @@ def employee_operations(request):
         formatted_unique_code = f"{location_label}: {module.unique_code}"
         return formatted_unique_code
 
-    # Get all operation records
+    # 获取搜索参数
+    search_pending = request.GET.get('search_pending', '').strip()
+    search_all = request.GET.get('search_all', '').strip()
+    search_damage = request.GET.get('search_damage', '').strip()
+    search_scrap = request.GET.get('search_scrap', '').strip()
+    search_tested = request.GET.get('search_tested', '').strip()
+
+    # Get all operation records with search filtering
     operation_records = OperationRecord.objects.exclude(operation_type='scrap').order_by('-operation_time')
+
+    # Apply search filter for all operations
+    if search_all:
+        operation_records = operation_records.filter(
+            Q(mold__code__icontains=search_all) |
+            Q(lender__icontains=search_all) |
+            Q(mold_modules__unique_code__icontains=search_all)
+        ).distinct()
+
     pending_operations = operation_records.filter(status='待确认')
 
-    # Get damaged modules
-    damaged_modules = MoldModule.objects.filter(module_status='damaged')
+    # Apply search filter for pending operations
+    if search_pending:
+        pending_operations = pending_operations.filter(
+            Q(mold__code__icontains=search_pending) |
+            Q(lender__icontains=search_pending) |
+            Q(mold_modules__unique_code__icontains=search_pending)
+        ).distinct()
 
-    # Get scrap records
+    # Get damaged modules with search filtering
+    damaged_modules = MoldModule.objects.filter(module_status='damaged')
+    if search_damage:
+        damaged_modules = damaged_modules.filter(
+            Q(mold_set__code__icontains=search_damage) |
+            Q(unique_code__icontains=search_damage) |
+            Q(mold_set__person_in_charge__icontains=search_damage)
+        )
+
+    # Get scrap records with search filtering
     scrap_records = ScrapRecord.objects.all()
+    if search_scrap:
+        scrap_records = scrap_records.filter(
+            Q(unique_code__icontains=search_scrap)
+        )
 
     # Prepare module latest operation times
     module_latest_operation_time = {}
@@ -241,8 +275,13 @@ def employee_operations(request):
             'in_charge_person': module.mold_set.person_in_charge,
             'module_unique_code_raw': module.unique_code  # Add raw unique code for identification
         })
-    # Get modules to be tested
+    # Get modules to be tested with search filtering
     to_be_tested_modules = MoldModule.objects.filter(module_status='to_be_tested')
+    if search_tested:
+        to_be_tested_modules = to_be_tested_modules.filter(
+            Q(mold_set__code__icontains=search_tested) |
+            Q(unique_code__icontains=search_tested)
+        )
 
     # Prepare to-be-tested operation data
     to_be_tested_operation_data = []
@@ -404,6 +443,12 @@ def employee_operations(request):
         'all_operations_page': all_operations_page,
         'damage_operations_page': damage_operations_page,
         'scrap_records_page': scrap_records_page,
+        # 添加搜索参数到context
+        'search_pending': search_pending,
+        'search_all': search_all,
+        'search_damage': search_damage,
+        'search_scrap': search_scrap,
+        'search_tested': search_tested,
     }
     # print('scrap_records_page:' ,scrap_records_page)
     return render(request, 'molds/employee_operations.html', context)
